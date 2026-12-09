@@ -9,7 +9,7 @@
     * { box-sizing: border-box; font-family: 'Gowun Dodum', sans-serif; }
     body { margin: 0; background: #f2f4f7; color: #222; display: flex; justify-content: center; }
     .app { width: 100%; max-width: 480px; background: #fff; min-height: 100vh; box-shadow: 0 0 15px rgba(0,0,0,0.08); display: flex; flex-direction: column; }
-    .header { position: relative; height: 180px; background: #8bb8e8 center/cover no-repeat; }
+    .header { position: relative; height: 180px; background: #8bb8e8 url('background.jpg.JPG') center/cover no-repeat; }
     .profile { padding: 0 20px 15px; margin-top: -40px; position: relative; border-bottom: 1px solid #eee; }
     .avatar { width: 80px; height: 80px; border-radius: 50%; border: 3px solid #fff; object-fit: cover; background: #ddd; }
     .name { font-size: 20px; font-weight: bold; margin: 8px 0 4px; }
@@ -38,15 +38,15 @@
     <div class="profile">
       <img class="avatar" id="avatarImg" src="avatar.png.JPG" alt="Avatar" />
       <div class="name" id="playerName">Delight</div>
-      <p class="bio" id="playerBio"></p>
+      <p class="bio" id="playerBio">Đã 351 ngày bên nhau</p>
       <div class="toolbar">
         <input type="text" id="searchInput" placeholder="Tìm kiếm tin nhắn..." />
-        <button class="btn" id="btnAll" onclick="setTab('all')">Tất cả</button>
+        <button class="btn active" id="btnAll" onclick="setTab('all')">Tất cả</button>
         <button class="btn" id="btnArchive" onclick="setTab('archive')">Kỷ niệm</button>
         <button class="btn" onclick="openMedia()">Ảnh · Video</button>
       </div>
     </div>
-    <div class="chat-area" id="chatArea"></div>
+    <div class="chat-area" id="chatArea"><div style="text-align:center;color:#888;padding:20px;">Đang tải tin nhắn...</div></div>
   </div>
 
   <dialog id="mediaDialog">
@@ -64,51 +64,12 @@
     <div id="viewerContent"></div>
   </dialog>
 
-  <script>window.POP_PARTS = [];</script>
-  <script src="data.js"></script>
-  <script src="part2.js"></script>
-  <script src="part3.js"></script>
-  <script src="part4.js"></script>
-  <script src="part5.js"></script>
-  <script src="part6.js"></script>
-  <script src="part7.js"></script>
-  <script src="part8.js"></script>
-  <script src="part9.js"></script>
-  <script src="part10.js"></script>
-  <script src="part11.js"></script>
-  <script src="part12.js"></script>
-  <script src="part13.js"></script>
-  <script src="part14.js"></script>
-  <script src="part15.js"></script>
-  <script src="part16.js"></script>
-  <script src="part17.js"></script>
-  <script src="part18.js"></script>
-  <script src="part19.js"></script>
-  <script src="part20.js"></script>
-  <script src="part21.js"></script>
-  <script src="part22.js"></script>
-  <script src="part23.js"></script>
-  <script src="part24.js"></script>
-  <script src="part25.js"></script>
-  <script src="part26.js"></script>
-  <script src="part27.js"></script>
-  <script src="part28.js"></script>
-  <script src="part29.js"></script>
-  <script src="part30.js"></script>
-  <script src="part31.js"></script>
-  <script src="part32.js"></script>
-  <script src="part33.js"></script>
-  <script src="part34.js"></script>
-  <script src="part35.js"></script>
-  <script src="part36.js"></script>
-  <script src="archive.js"></script>
-
   <script>
-    const base = window.POP_DATA || { profile: {}, groups: [] };
-    const allGroups = [...(base.groups || [])];
-    (window.POP_PARTS || []).forEach(part => {
-      if (Array.isArray(part)) allGroups.push(...part);
-    });
+    window.POP_DATA = { profile: { name: "Delight", bio: "Đã 351 ngày bên nhau" }, groups: [] };
+    window.POP_PARTS = [];
+    window.POP_ARCHIVE = { groups: [] };
+    let allGroups = [];
+    let currentTab = 'all';
 
     const uploadedFiles = [
       "IMG_0111.JPG","IMG_0112.JPG","IMG_0113.JPG","IMG_0114.JPG","IMG_0115.JPG","IMG_0116.JPG","IMG_0117.JPG","IMG_0118.JPG","IMG_0119.JPG","IMG_0120.JPG",
@@ -130,26 +91,58 @@
       "IMG_0281.JPG","IMG_0282.JPG","IMG_0284.JPG","IMG_0285.JPG","IMG_0286.JPG","IMG_0287.JPG","IMG_0288.JPG"
     ];
 
-    let imgIdx = 0;
-    allGroups.forEach(g => g.messages.forEach(m => {
-      if (m.media && m.media.startsWith("delight_") && imgIdx < uploadedFiles.length) {
-        m.media = uploadedFiles[imgIdx++];
+    function fixNewlinesInStrings(code) {
+      let out = '', inStr = false, esc = false;
+      for (let i = 0; i < code.length; i++) {
+        const ch = code[i];
+        if (esc) { out += ch; esc = false; continue; }
+        if (ch === '\\') { out += ch; esc = true; continue; }
+        if (ch === '"') { inStr = !inStr; out += ch; continue; }
+        if (inStr && (ch === '\n' || ch === '\r')) {
+          if (ch === '\n') out += '\\n';
+          continue;
+        }
+        out += ch;
       }
-    }));
+      return out;
+    }
 
-    const archive = window.POP_ARCHIVE || { groups: [] };
-    let currentTab = 'all';
+    async function loadAllParts() {
+      const files = ['data.js'];
+      for (let i = 2; i <= 36; i++) files.push(`part${i}.js`);
+      files.push('archive.js');
 
-    document.getElementById('bgHeader').style.backgroundImage = `url('background.jpg.JPG')`;
-    document.getElementById('avatarImg').src = "avatar.png.JPG";
-    document.getElementById('playerName').textContent = base.profile.name || "Delight";
-    document.getElementById('playerBio').textContent = base.profile.bio || "";
-    document.title = base.profile.name || "Delight Archive";
+      for (const file of files) {
+        try {
+          const res = await fetch(file + '?v=' + Date.now());
+          if (!res.ok) continue;
+          const raw = await res.text();
+          const fixed = fixNewlinesInStrings(raw);
+          (new Function(fixed))();
+        } catch (e) {
+          console.warn('Skip:', file, e);
+        }
+      }
+
+      allGroups = [...(window.POP_DATA.groups || [])];
+      (window.POP_PARTS || []).forEach(p => {
+        if (Array.isArray(p)) allGroups.push(...p);
+      });
+
+      let imgIdx = 0;
+      allGroups.forEach(g => g.messages.forEach(m => {
+        if (m.media && m.media.startsWith("delight_") && imgIdx < uploadedFiles.length) {
+          m.media = uploadedFiles[imgIdx++];
+        }
+      }));
+
+      render();
+    }
 
     function render(keyword = '') {
       const chatArea = document.getElementById('chatArea');
       chatArea.innerHTML = '';
-      const source = currentTab === 'all' ? allGroups : archive.groups;
+      const source = currentTab === 'all' ? allGroups : (window.POP_ARCHIVE.groups || []);
       const kw = keyword.toLowerCase();
 
       source.forEach(group => {
@@ -170,3 +163,16 @@
           if (msg.media) {
             const isVideo = msg.media.toLowerCase().endsWith('.mp4');
             const el = document.createElement(isVideo ? 'video' : 'img');
+            el.src = encodeURI(msg.media);
+            if (isVideo) el.controls = true;
+            el.onclick = () => viewFull(msg.media);
+            bubble.appendChild(el);
+          }
+          if (msg.text) {
+            const p = document.createElement('div');
+            p.textContent = msg.text;
+            bubble.appendChild(p);
+          }
+
+          const time = document.createElement('span');
+          time.className = 'time';
