@@ -174,5 +174,48 @@
             bubble.appendChild(p);
           }
 
-          const time = document.createElement('span');
+                    const time = document.createElement('span');
           time.className = 'time';
+          time.textContent = msg.time || '';
+          row.appendChild(bubble);
+          row.appendChild(time);
+          chatArea.appendChild(row);
+        });
+      });
+    }
+
+    function setTab(tab) {
+      currentTab = tab;
+      document.getElementById('btnAll').classList.toggle('active', tab === 'all');
+      document.getElementById('btnArchive').classList.toggle('active', tab === 'archive');
+      render(document.getElementById('searchInput').value);
+    }
+
+    function openMedia() {
+      const gallery = document.getElementById('gallery');
+      gallery.innerHTML = '';
+      const allMedia = [...uploadedFiles, "6a96d4e71660ab6f83fb5bcc.MP4", "6a96d5501397673da4192114.MP4", "6a96d74211347c5038b503d4.MP4", "6a96d79e3ee1d77aa01052be.MP4"];
+      allMedia.forEach(src => {
+        const isVideo = src.toLowerCase().endsWith('.mp4');
+        const el = document.createElement(isVideo ? 'video' : 'img');
+        el.src = encodeURI(src);
+        el.onclick = () => viewFull(src);
+        gallery.appendChild(el);
+      });
+      document.getElementById('mediaDialog').showModal();
+    }
+
+    function viewFull(src) {
+      const box = document.getElementById('viewerContent');
+      const isVideo = src.toLowerCase().endsWith('.mp4');
+      box.innerHTML = isVideo
+        ? `<video src="${encodeURI(src)}" controls autoplay></video>`
+        : `<img src="${encodeURI(src)}" />`;
+      document.getElementById('viewer').showModal();
+    }
+
+    document.getElementById('searchInput').addEventListener('input', e => render(e.target.value));
+    loadAllParts();
+  </script>
+</body>
+</html>
