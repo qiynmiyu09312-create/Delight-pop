@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Pop Archive</title>
+  <title>Delight Archive</title>
   <link href="https://googleapis.com" rel="stylesheet">
   <style>
     * { box-sizing: border-box; font-family: 'Gowun Dodum', sans-serif; }
     body { margin: 0; background: #f2f4f7; color: #222; display: flex; justify-content: center; }
     .app { width: 100%; max-width: 480px; background: #fff; min-height: 100vh; box-shadow: 0 0 15px rgba(0,0,0,0.08); display: flex; flex-direction: column; }
-    .header { position: relative; height: 180px; background: #ccc center/cover no-repeat; }
+    .header { position: relative; height: 180px; background: #8bb8e8 center/cover no-repeat; }
     .profile { padding: 0 20px 15px; margin-top: -40px; position: relative; border-bottom: 1px solid #eee; }
     .avatar { width: 80px; height: 80px; border-radius: 50%; border: 3px solid #fff; object-fit: cover; background: #ddd; }
     .name { font-size: 20px; font-weight: bold; margin: 8px 0 4px; }
@@ -37,8 +37,8 @@
     <div class="header" id="bgHeader"></div>
     <div class="profile">
       <img class="avatar" id="avatarImg" src="avatar.png" alt="Avatar" />
-      <div class="name" id="playerName">Tên Tuyển Thủ</div>
-      <p class="bio" id="playerBio">Tiểu sử tuyển thủ</p>
+      <div class="name" id="playerName">Delight</div>
+      <p class="bio" id="playerBio"></p>
       <div class="toolbar">
         <input type="text" id="searchInput" placeholder="Tìm kiếm tin nhắn..." />
         <button class="btn" id="btnAll" onclick="setTab('all')">Tất cả</button>
@@ -64,23 +64,39 @@
     <div id="viewerContent"></div>
   </dialog>
 
+  <script>window.POP_PARTS = [];</script>
+  <!-- Nạp các file dữ liệu nhỏ tại đây -->
   <script src="data.js"></script>
+  <script src="part2.js"></script>
+  <script src="part3.js"></script>
+  <script src="part4.js"></script>
+  <script src="part5.js"></script>
+  <script src="part6.js"></script>
+  <script src="part7.js"></script>
+  <script src="part8.js"></script>
+  <script src="part9.js"></script>
+  <script src="part10.js"></script>
   <script src="archive.js"></script>
+
   <script>
-    const data = window.POP_DATA || { profile: {}, groups: [] };
+    const base = window.POP_DATA || { profile: {}, groups: [] };
+    const allGroups = [...(base.groups || [])];
+    (window.POP_PARTS || []).forEach(part => {
+      if (Array.isArray(part)) allGroups.push(...part);
+    });
     const archive = window.POP_ARCHIVE || { groups: [] };
     let currentTab = 'all';
 
-    document.getElementById('bgHeader').style.backgroundImage = `url('${data.profile.bg || "background.jpg"}')`;
-    document.getElementById('avatarImg').src = data.profile.avatar || "avatar.png";
-    document.getElementById('playerName').textContent = data.profile.name || "Tên Tuyển Thủ";
-    document.getElementById('playerBio').textContent = data.profile.bio || "";
-    document.title = data.profile.name || "Pop Archive";
+    document.getElementById('bgHeader').style.backgroundImage = `url('${base.profile.bg || "background.jpg"}')`;
+    document.getElementById('avatarImg').src = base.profile.avatar || "avatar.png";
+    document.getElementById('playerName').textContent = base.profile.name || "Delight";
+    document.getElementById('playerBio').textContent = base.profile.bio || "";
+    document.title = base.profile.name || "Delight Archive";
 
     function render(keyword = '') {
       const chatArea = document.getElementById('chatArea');
       chatArea.innerHTML = '';
-      const source = currentTab === 'all' ? data.groups : archive.groups;
+      const source = currentTab === 'all' ? allGroups : archive.groups;
       const kw = keyword.toLowerCase();
 
       source.forEach(group => {
@@ -132,7 +148,7 @@
     function openMedia() {
       const gallery = document.getElementById('gallery');
       gallery.innerHTML = '';
-      data.groups.forEach(g => g.messages.forEach(m => {
+      allGroups.forEach(g => g.messages.forEach(m => {
         if (!m.media) return;
         const isVideo = m.media.toLowerCase().endsWith('.mp4');
         const el = document.createElement(isVideo ? 'video' : 'img');
