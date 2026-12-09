@@ -91,15 +91,19 @@
       "IMG_0281.JPG","IMG_0282.JPG","IMG_0284.JPG","IMG_0285.JPG","IMG_0286.JPG","IMG_0287.JPG","IMG_0288.JPG"
     ];
 
-    function fixNewlinesInStrings(code) {
+    const BS = String.fromCharCode(92);
+    const NL = String.fromCharCode(10);
+    const CR = String.fromCharCode(13);
+
+    function cleanJs(code) {
       let out = '', inStr = false, esc = false;
       for (let i = 0; i < code.length; i++) {
         const ch = code[i];
         if (esc) { out += ch; esc = false; continue; }
-        if (ch === '\\') { out += ch; esc = true; continue; }
+        if (ch === BS) { out += ch; esc = true; continue; }
         if (ch === '"') { inStr = !inStr; out += ch; continue; }
-        if (inStr && (ch === '\n' || ch === '\r')) {
-          if (ch === '\n') out += '\\n';
+        if (inStr && (ch === NL || ch === CR)) {
+          if (ch === NL) out += BS + 'n';
           continue;
         }
         out += ch;
@@ -109,7 +113,7 @@
 
     async function loadAllParts() {
       const files = ['data.js'];
-      for (let i = 2; i <= 36; i++) files.push(`part${i}.js`);
+      for (let i = 2; i <= 36; i++) files.push('part' + i + '.js');
       files.push('archive.js');
 
       for (const file of files) {
@@ -117,8 +121,7 @@
           const res = await fetch(file + '?v=' + Date.now());
           if (!res.ok) continue;
           const raw = await res.text();
-          const fixed = fixNewlinesInStrings(raw);
-          (new Function(fixed))();
+          (new Function(cleanJs(raw)))();
         } catch (e) {
           console.warn('Skip:', file, e);
         }
@@ -145,6 +148,11 @@
       const source = currentTab === 'all' ? allGroups : (window.POP_ARCHIVE.groups || []);
       const kw = keyword.toLowerCase();
 
+      if (!source.length) {
+        chatArea.innerHTML = '<div style="text-align:center;color:#888;padding:20px;">Không có dữ liệu tin nhắn.</div>';
+        return;
+      }
+
       source.forEach(group => {
         const filtered = group.messages.filter(m => !kw || (m.text && m.text.toLowerCase().includes(kw)));
         if (!filtered.length) return;
@@ -169,53 +177,3 @@
             bubble.appendChild(el);
           }
           if (msg.text) {
-            const p = document.createElement('div');
-            p.textContent = msg.text;
-            bubble.appendChild(p);
-          }
-
-                    const time = document.createElement('span');
-          time.className = 'time';
-          time.textContent = msg.time || '';
-          row.appendChild(bubble);
-          row.appendChild(time);
-          chatArea.appendChild(row);
-        });
-      });
-    }
-
-    function setTab(tab) {
-      currentTab = tab;
-      document.getElementById('btnAll').classList.toggle('active', tab === 'all');
-      document.getElementById('btnArchive').classList.toggle('active', tab === 'archive');
-      render(document.getElementById('searchInput').value);
-    }
-
-    function openMedia() {
-      const gallery = document.getElementById('gallery');
-      gallery.innerHTML = '';
-      const allMedia = [...uploadedFiles, "6a96d4e71660ab6f83fb5bcc.MP4", "6a96d5501397673da4192114.MP4", "6a96d74211347c5038b503d4.MP4", "6a96d79e3ee1d77aa01052be.MP4"];
-      allMedia.forEach(src => {
-        const isVideo = src.toLowerCase().endsWith('.mp4');
-        const el = document.createElement(isVideo ? 'video' : 'img');
-        el.src = encodeURI(src);
-        el.onclick = () => viewFull(src);
-        gallery.appendChild(el);
-      });
-      document.getElementById('mediaDialog').showModal();
-    }
-
-    function viewFull(src) {
-      const box = document.getElementById('viewerContent');
-      const isVideo = src.toLowerCase().endsWith('.mp4');
-      box.innerHTML = isVideo
-        ? `<video src="${encodeURI(src)}" controls autoplay></video>`
-        : `<img src="${encodeURI(src)}" />`;
-      document.getElementById('viewer').showModal();
-    }
-
-    document.getElementById('searchInput').addEventListener('input', e => render(e.target.value));
-    loadAllParts();
-  </script>
-</body>
-</html>
