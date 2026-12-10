@@ -99,7 +99,10 @@ function render(keyword = '') {
   const stMap = window.STICKER_MAP || {};
 
   if (!source.length) {
-    chatArea.innerHTML = '<div style="text-align:center;color:#fff;padding:20px;">Không có dữ liệu tin nhắn.</div>';
+    const empty = document.createElement('div');
+    empty.style.cssText = 'text-align:center;color:#fff;padding:20px;';
+    empty.textContent = 'Không có dữ liệu tin nhắn.';
+    chatArea.appendChild(empty);
     return;
   }
 
@@ -116,43 +119,59 @@ function render(keyword = '') {
     let prevTime = null;
 
     filtered.forEach(msg => {
-      const sender = msg.sender === 'me' ? 'me' : 'delight';
-      const isSameCluster = (sender === prevSender && msg.time === prevTime);
+      const isMe = (msg.sender === 'me');
+      const sender = isMe ? 'me' : 'delight';
+      const isSameCluster = (!isMe && prevSender === 'delight' && msg.time === prevTime);
       prevSender = sender;
       prevTime = msg.time;
 
       const row = document.createElement('div');
-      row.className = 'msg-group' + (sender === 'me' ? ' me' : '') + (isSameCluster ? ' cont' : '');
+      row.className = (isMe ? 'row-me' : 'row-delight') + (isSameCluster ? ' cont' : '');
 
-      if (sender === 'delight') {
+      if (!isMe) {
         if (!isSameCluster) {
           const av = document.createElement('img');
-          av.className = 'msg-avatar';
+          av.className = 'av-delight';
           av.src = 'avatar.png.JPG';
           row.appendChild(av);
         } else {
           const sp = document.createElement('div');
-          sp.className = 'msg-avatar-spacer';
+          sp.className = 'av-spacer';
           row.appendChild(sp);
         }
       }
 
       const col = document.createElement('div');
-      col.className = 'msg-col';
+      col.className = isMe ? 'col-me' : 'col-delight';
 
       if (!isSameCluster) {
         const header = document.createElement('div');
-        header.className = 'msg-sender';
-        if (sender === 'me') {
-          header.innerHTML = '<span class="badge-me">Tôi</span> <span>' + (msg.time || '') + '</span>';
+        header.className = isMe ? 'name-me' : 'name-delight';
+        if (isMe) {
+          const b = document.createElement('span');
+          b.className = 'badge-me';
+          b.textContent = 'Tôi';
+          const t = document.createElement('span');
+          t.textContent = msg.time || '';
+          header.appendChild(b);
+          header.appendChild(t);
         } else {
-          header.innerHTML = '<strong>Delight</strong> <span class="badge-check">✓</span> <span>' + (msg.time || '') + '</span>';
+          const n = document.createElement('strong');
+          n.textContent = 'Delight';
+          const c = document.createElement('span');
+          c.className = 'check-icon';
+          c.textContent = '✓';
+          const t = document.createElement('span');
+          t.textContent = msg.time || '';
+          header.appendChild(n);
+          header.appendChild(c);
+          header.appendChild(t);
         }
         col.appendChild(header);
       }
 
       const bubble = document.createElement('div');
-      bubble.className = 'bubble';
+      bubble.className = isMe ? 'bubble-me' : 'bubble-delight';
       let hasSticker = false;
       let hasTextOrMedia = false;
 
@@ -222,10 +241,12 @@ function openMedia() {
 
 function viewFull(src) {
   const box = document.getElementById('viewerContent');
+  box.innerHTML = '';
   const isVideo = src.toLowerCase().endsWith('.mp4');
-  box.innerHTML = isVideo
-    ? '<video src="' + encodeURI(src) + '" controls autoplay></video>'
-    : '<img src="' + encodeURI(src) + '" />';
+  const el = document.createElement(isVideo ? 'video' : 'img');
+  el.src = encodeURI(src);
+  if (isVideo) { el.controls = true; el.autoplay = true; }
+  box.appendChild(el);
   document.getElementById('viewer').showModal();
 }
 
