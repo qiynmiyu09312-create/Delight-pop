@@ -69,6 +69,7 @@
 
   <script src="map.js"></script>
   <script src="my_messages.js"></script>
+  <script src="sticker_map.js"></script>
   <script>
     window.POP_DATA = { profile: { name: "Delight", bio: "Đã 351 ngày bên nhau" }, groups: new Array() };
     window.POP_PARTS = new Array();
@@ -182,7 +183,7 @@
             bubble.appendChild(p);
           }
 
-          if (bubble.children.length === 0) return;
+          if (bubble.children.length === 0) return; 
 
           const time = document.createElement('span');
           time.className = 'time';
