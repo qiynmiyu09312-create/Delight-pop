@@ -164,20 +164,48 @@
           const bubble = document.createElement('div');
           bubble.className = 'bubble';
 
-          if (msg.media) {
-            const isVideo = msg.media.toLowerCase().endsWith('.mp4');
-            const isSticker = msg.media.startsWith('sticker_');
-            const el = document.createElement(isVideo ? 'video' : 'img');
-            el.src = encodeURI(msg.media);
-            if (isSticker) {
-              el.className = 'sticker';
-              el.onerror = () => { el.style.display = 'none'; };
+                    if (msg.media) {
+            const stMap = window.STICKER_MAP || {};
+            const stInfo = stMap[msg.media];
+            if (stInfo) {
+              const stBox = document.createElement('div');
+              const sz = 96;
+              stBox.style.width = sz + 'px';
+              stBox.style.height = sz + 'px';
+              stBox.style.backgroundImage = `url('${encodeURI(stInfo.sheet)}')`;
+              stBox.style.backgroundSize = `${stInfo.cols * sz}px ${stInfo.rows * sz}px`;
+              stBox.style.backgroundPosition = `-${stInfo.col * sz}px -${stInfo.row * sz}px`;
+              stBox.style.backgroundRepeat = 'no-repeat';
+              stBox.style.borderRadius = '10px';
+              bubble.appendChild(stBox);
+            } else {
+              const isVideo = msg.media.toLowerCase().endsWith('.mp4');
+              const el = document.createElement(isVideo ? 'video' : 'img');
+              el.src = encodeURI(msg.media);
+              if (isVideo) el.controls = true;
+              el.onclick = () => viewFull(msg.media);
+              bubble.appendChild(el);
             }
+          }
+
             if (isVideo) el.controls = true;
             el.onclick = () => viewFull(msg.media);
             bubble.appendChild(el);
           }
           if (msg.text) {
+                    if (msg.text && (window.STICKER_MAP || {})[msg.text.trim()]) {
+            const stInfo = window.STICKER_MAP[msg.text.trim()];
+            const stBox = document.createElement('div');
+            const sz = 96;
+            stBox.style.width = sz + 'px';
+            stBox.style.height = sz + 'px';
+            stBox.style.backgroundImage = `url('${encodeURI(stInfo.sheet)}')`;
+            stBox.style.backgroundSize = `${stInfo.cols * sz}px ${stInfo.rows * sz}px`;
+            stBox.style.backgroundPosition = `-${stInfo.col * sz}px -${stInfo.row * sz}px`;
+            stBox.style.backgroundRepeat = 'no-repeat';
+            bubble.appendChild(stBox);
+          } else if (msg.text) {
+
             const p = document.createElement('div');
             p.textContent = msg.text;
             bubble.appendChild(p);
