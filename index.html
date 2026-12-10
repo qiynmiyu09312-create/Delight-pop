@@ -25,7 +25,6 @@
     .bubble { background: #f1f3f5; padding: 10px 14px; border-radius: 16px; border-top-left-radius: 4px; font-size: 14px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; }
     .msg-row.me .bubble { background: #6b8cae; color: #fff; border-top-left-radius: 16px; border-top-right-radius: 4px; }
     .bubble img, .bubble video { max-width: 100%; border-radius: 10px; display: block; cursor: pointer; }
-    .bubble img.sticker { width: 110px; background: transparent; }
     .time { font-size: 11px; color: #999; white-space: nowrap; }
     dialog { border: none; border-radius: 16px; width: 90%; max-width: 440px; padding: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); }
     dialog::backdrop { background: rgba(0,0,0,0.5); }
@@ -97,6 +96,19 @@
       return out;
     }
 
+    function createStickerEl(stInfo) {
+      const stBox = document.createElement('div');
+      const sz = 96;
+      stBox.style.width = sz + 'px';
+      stBox.style.height = sz + 'px';
+      stBox.style.backgroundImage = `url('${stInfo.sheet}'), url('${stInfo.sheet}.PNG'), url('${stInfo.sheet}.JPG')`;
+      stBox.style.backgroundSize = `${stInfo.cols * sz}px ${stInfo.rows * sz}px`;
+      stBox.style.backgroundPosition = `-${stInfo.col * sz}px -${stInfo.row * sz}px`;
+      stBox.style.backgroundRepeat = 'no-repeat';
+      stBox.style.borderRadius = '10px';
+      return stBox;
+    }
+
     async function loadAllParts() {
       const files = ['data.js'];
       for (let i = 2; i <= 36; i++) files.push('part' + i + '.js');
@@ -143,6 +155,7 @@
       chatArea.innerHTML = '';
       const source = currentTab === 'all' ? allGroups : (window.POP_ARCHIVE.groups || new Array());
       const kw = keyword.toLowerCase();
+      const stMap = window.STICKER_MAP || {};
 
       if (!source.length) {
         chatArea.innerHTML = '<div style="text-align:center;color:#888;padding:20px;">Không có dữ liệu tin nhắn.</div>';
@@ -164,20 +177,9 @@
           const bubble = document.createElement('div');
           bubble.className = 'bubble';
 
-                    if (msg.media) {
-            const stMap = window.STICKER_MAP || {};
-            const stInfo = stMap[msg.media];
-            if (stInfo) {
-              const stBox = document.createElement('div');
-              const sz = 96;
-              stBox.style.width = sz + 'px';
-              stBox.style.height = sz + 'px';
-              stBox.style.backgroundImage = `url('${encodeURI(stInfo.sheet)}')`;
-              stBox.style.backgroundSize = `${stInfo.cols * sz}px ${stInfo.rows * sz}px`;
-              stBox.style.backgroundPosition = `-${stInfo.col * sz}px -${stInfo.row * sz}px`;
-              stBox.style.backgroundRepeat = 'no-repeat';
-              stBox.style.borderRadius = '10px';
-              bubble.appendChild(stBox);
+          if (msg.media) {
+            if (stMap[msg.media]) {
+              bubble.appendChild(createStickerEl(stMap[msg.media]));
             } else {
               const isVideo = msg.media.toLowerCase().endsWith('.mp4');
               const el = document.createElement(isVideo ? 'video' : 'img');
@@ -188,30 +190,18 @@
             }
           }
 
-            if (isVideo) el.controls = true;
-            el.onclick = () => viewFull(msg.media);
-            bubble.appendChild(el);
-          }
           if (msg.text) {
-                    if (msg.text && (window.STICKER_MAP || {})[msg.text.trim()]) {
-            const stInfo = window.STICKER_MAP[msg.text.trim()];
-            const stBox = document.createElement('div');
-            const sz = 96;
-            stBox.style.width = sz + 'px';
-            stBox.style.height = sz + 'px';
-            stBox.style.backgroundImage = `url('${encodeURI(stInfo.sheet)}')`;
-            stBox.style.backgroundSize = `${stInfo.cols * sz}px ${stInfo.rows * sz}px`;
-            stBox.style.backgroundPosition = `-${stInfo.col * sz}px -${stInfo.row * sz}px`;
-            stBox.style.backgroundRepeat = 'no-repeat';
-            bubble.appendChild(stBox);
-          } else if (msg.text) {
-
-            const p = document.createElement('div');
-            p.textContent = msg.text;
-            bubble.appendChild(p);
+            const trimmed = msg.text.trim();
+            if (stMap[trimmed]) {
+              bubble.appendChild(createStickerEl(stMap[trimmed]));
+            } else {
+              const p = document.createElement('div');
+              p.textContent = msg.text;
+              bubble.appendChild(p);
+            }
           }
 
-          if (bubble.children.length === 0) return; 
+          if (bubble.children.length === 0) return;
 
           const time = document.createElement('span');
           time.className = 'time';
@@ -230,16 +220,3 @@
       render(document.getElementById('searchInput').value);
     }
 
-    function openMedia() {
-      const gallery = document.getElementById('gallery');
-      gallery.innerHTML = '';
-      const imgMap = window.EXACT_IMAGE_MAP || {};
-      const uniqueImgs = Object.values(imgMap).filter((v, i, a) => a.indexOf(v) === i);
-      const allMedia = uniqueImgs.concat(["6a96d4e71660ab6f83fb5bcc.MP4", "6a96d5501397673da4192114.MP4", "6a96d74211347c5038b503d4.MP4", "6a96d79e3ee1d77aa01052be.MP4"]);
-      allMedia.forEach(src => {
-        const isVideo = src.toLowerCase().endsWith('.mp4');
-        const el = document.createElement(isVideo ? 'video' : 'img');
-        el.src = encodeURI(src);
-        el.onclick = () => viewFull(src);
-        gallery.appendChild(el);
-      });
