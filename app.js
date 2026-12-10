@@ -24,12 +24,27 @@ function cleanJs(code) {
   return out;
 }
 
+function parseDateKey(dateStr) {
+  const m = (dateStr || '').match(/ngày\s+(\d+)\s+tháng\s+(\d+)[,\s]+(\d+)/i);
+  if (!m) return 99999999;
+  return parseInt(m[3], 10) * 10000 + parseInt(m[2], 10) * 100 + parseInt(m[1], 10);
+}
+
 function createStickerEl(stInfo) {
   const stBox = document.createElement('div');
   const sz = 96;
+  const s = stInfo.sheet;
+  const base = s.replace(/\.png\.jpg$/i, '').replace(/\.png$/i, '');
+  const urls = [
+    "url('" + s + "')",
+    "url('" + base + ".png.jpg')",
+    "url('" + base + ".png.JPG')",
+    "url('" + base + ".PNG')",
+    "url('" + base + ".JPG')"
+  ].join(', ');
   stBox.style.width = sz + 'px';
   stBox.style.height = sz + 'px';
-  stBox.style.backgroundImage = "url('" + stInfo.sheet + "'), url('" + stInfo.sheet + ".PNG'), url('" + stInfo.sheet + ".JPG')";
+  stBox.style.backgroundImage = urls;
   stBox.style.backgroundSize = (stInfo.cols * sz) + "px " + (stInfo.rows * sz) + "px";
   stBox.style.backgroundPosition = "-" + (stInfo.col * sz) + "px -" + (stInfo.row * sz) + "px";
   stBox.style.backgroundRepeat = 'no-repeat';
@@ -64,8 +79,8 @@ async function loadAllParts() {
   }));
 
   (window.MY_MESSAGES || new Array()).forEach(myMsg => {
-    const cleanDate = myMsg.date.replace(' (tiếp)', '');
-    let targetGroup = allGroups.find(g => g.date.replace(' (tiếp)', '') === cleanDate);
+    const myKey = parseDateKey(myMsg.date);
+    let targetGroup = allGroups.find(g => parseDateKey(g.date) === myKey);
     const msgObj = { time: myMsg.time, text: myMsg.text, media: myMsg.media, sender: 'me' };
     if (targetGroup) {
       targetGroup.messages.push(msgObj);
@@ -74,6 +89,8 @@ async function loadAllParts() {
       allGroups.push({ date: myMsg.date, messages: [msgObj] });
     }
   });
+
+  allGroups.sort((a, b) => parseDateKey(a.date) - parseDateKey(b.date));
 
   render();
 }
@@ -119,14 +136,17 @@ function render(keyword = '') {
       }
 
       if (msg.text) {
-        const trimmed = msg.text.trim();
-        if (stMap[trimmed]) {
-          bubble.appendChild(createStickerEl(stMap[trimmed]));
-        } else {
-          const p = document.createElement('div');
-          p.textContent = msg.text;
-          bubble.appendChild(p);
-        }
+        const lines = msg.text.split('\n');
+        lines.forEach(line => {
+          const trimmed = line.trim();
+          if (stMap[trimmed]) {
+            bubble.appendChild(createStickerEl(stMap[trimmed]));
+          } else if (trimmed) {
+            const p = document.createElement('div');
+            p.textContent = line;
+            bubble.appendChild(p);
+          }
+        });
       }
 
       if (bubble.children.length === 0) return;
