@@ -48,7 +48,6 @@ function createStickerEl(stInfo) {
   stBox.style.backgroundSize = (stInfo.cols * sz) + "px " + (stInfo.rows * sz) + "px";
   stBox.style.backgroundPosition = "-" + (stInfo.col * sz) + "px -" + (stInfo.row * sz) + "px";
   stBox.style.backgroundRepeat = 'no-repeat';
-  stBox.style.borderRadius = '10px';
   return stBox;
 }
 
@@ -73,9 +72,7 @@ async function loadAllParts() {
 
   const imgMap = window.EXACT_IMAGE_MAP || {};
   allGroups.forEach(g => g.messages.forEach(m => {
-    if (m.media && imgMap[m.media]) {
-      m.media = imgMap[m.media];
-    }
+    if (m.media && imgMap[m.media]) m.media = imgMap[m.media];
   }));
 
   (window.MY_MESSAGES || new Array()).forEach(myMsg => {
@@ -91,7 +88,6 @@ async function loadAllParts() {
   });
 
   allGroups.sort((a, b) => parseDateKey(a.date) - parseDateKey(b.date));
-
   render();
 }
 
@@ -103,7 +99,7 @@ function render(keyword = '') {
   const stMap = window.STICKER_MAP || {};
 
   if (!source.length) {
-    chatArea.innerHTML = '<div style="text-align:center;color:#888;padding:20px;">Không có dữ liệu tin nhắn.</div>';
+    chatArea.innerHTML = '<div style="text-align:center;color:#fff;padding:20px;">Không có dữ liệu tin nhắn.</div>';
     return;
   }
 
@@ -116,15 +112,54 @@ function render(keyword = '') {
     dateEl.textContent = group.date;
     chatArea.appendChild(dateEl);
 
+    let prevSender = null;
+    let prevTime = null;
+
     filtered.forEach(msg => {
+      const sender = msg.sender === 'me' ? 'me' : 'delight';
+      const isSameCluster = (sender === prevSender && msg.time === prevTime);
+      prevSender = sender;
+      prevTime = msg.time;
+
       const row = document.createElement('div');
-      row.className = 'msg-row' + (msg.sender === 'me' ? ' me' : '');
+      row.className = 'msg-group' + (sender === 'me' ? ' me' : '') + (isSameCluster ? ' cont' : '');
+
+      if (sender === 'delight') {
+        if (!isSameCluster) {
+          const av = document.createElement('img');
+          av.className = 'msg-avatar';
+          av.src = 'avatar.png.JPG';
+          row.appendChild(av);
+        } else {
+          const sp = document.createElement('div');
+          sp.className = 'msg-avatar-spacer';
+          row.appendChild(sp);
+        }
+      }
+
+      const col = document.createElement('div');
+      col.className = 'msg-col';
+
+      if (!isSameCluster) {
+        const header = document.createElement('div');
+        header.className = 'msg-sender';
+        if (sender === 'me') {
+          header.innerHTML = '<span class="badge-me">Tôi</span> <span>' + (msg.time || '') + '</span>';
+        } else {
+          header.innerHTML = '<strong>Delight</strong> <span class="badge-check">✓</span> <span>' + (msg.time || '') + '</span>';
+        }
+        col.appendChild(header);
+      }
+
       const bubble = document.createElement('div');
       bubble.className = 'bubble';
+      let hasSticker = false;
+      let hasTextOrMedia = false;
 
       if (msg.media) {
         if (stMap[msg.media]) {
           bubble.appendChild(createStickerEl(stMap[msg.media]));
+          hasSticker = true;
         } else {
           const isVideo = msg.media.toLowerCase().endsWith('.mp4');
           const el = document.createElement(isVideo ? 'video' : 'img');
@@ -132,6 +167,7 @@ function render(keyword = '') {
           if (isVideo) el.controls = true;
           el.onclick = () => viewFull(msg.media);
           bubble.appendChild(el);
+          hasTextOrMedia = true;
         }
       }
 
@@ -141,21 +177,21 @@ function render(keyword = '') {
           const trimmed = line.trim();
           if (stMap[trimmed]) {
             bubble.appendChild(createStickerEl(stMap[trimmed]));
+            hasSticker = true;
           } else if (trimmed) {
             const p = document.createElement('div');
             p.textContent = line;
             bubble.appendChild(p);
+            hasTextOrMedia = true;
           }
         });
       }
 
       if (bubble.children.length === 0) return;
+      if (hasSticker && !hasTextOrMedia) bubble.classList.add('sticker-only');
 
-      const time = document.createElement('span');
-      time.className = 'time';
-      time.textContent = msg.time || '';
-      row.appendChild(bubble);
-      row.appendChild(time);
+      col.appendChild(bubble);
+      row.appendChild(col);
       chatArea.appendChild(row);
     });
   });
