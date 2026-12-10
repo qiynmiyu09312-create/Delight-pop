@@ -1,5 +1,3 @@
-
-html
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -216,54 +214,3 @@ html
         el.onclick = () => viewFull(src);
         gallery.appendChild(el);
       });
-Hãy thận trọng khi sử dụng mã.
-document.getElementById('mediaDialog').showModal();
-}
-function viewFull(src) {
-const box = document.getElementById('viewerContent');
-const isVideo = src.toLowerCase().endsWith('.mp4');
-box.innerHTML = isVideo
-? <video src="${encodeURI(src)}" controls autoplay></video>
-: <img src="${encodeURI(src)}" />;
-document.getElementById('viewer').showModal();
-}
-document.getElementById('searchInput').addEventListener('input', e => render(e.target.value));
-loadAllParts();
-
-
-
-*(Mình đã cài sẵn chế độ tự ẩn các ảnh `sticker_1.png` ... `sticker_26.png` khi chưa tải lên để không bị hiện ô ảnh lỗi; khi nào bạn tải ảnh sticker lên GitHub, chúng sẽ tự động bung ra đúng vị trí ngay).*
-
----
-
-### Bảng mã 26 sticker của bạn (Để sau này bạn tải lên GitHub)
-* `sticker_1.png`: Bé vịt ôm tim đỏ (24/12/2025)
-* `sticker_2.png`: Mèo trong hộp quà (28/12/2025)
-* `sticker_3.png`: Mèo ôm tim hồng (04/01/2026)
-* `sticker_4.png`: Mèo xám ôm tim xanh (21/01/2026)
-* `sticker_5.png`: Mèo xám buồn ngủ ngáp (11/02/2026)
-* `sticker_6.png`: Thỏ trắng & bé vịt (10/04/2026)
-* `sticker_7.png`: Mèo xám ôm cỏ 4 lá (10/04/2026)
-* `sticker_8.png`: Bảng điểm 10 10 10 (10/04/2026)
-* `sticker_9.png`: Gấu nâu đội mũ sinh nhật nhảy múa (18/04/2026)
-* `sticker_10.png`: Mèo xám ăn bánh (21/04/2026)
-* `sticker_11.png`: Mèo xám đeo băng đô cổ vũ (29/04/2026)
-* `sticker_12.png`: Mèo xám vẫy tay chào vui vẻ (23/05/2026)
-* `sticker_13.png`: Mèo xám mắt trái tim đỏ (02/06/2026)
-* `sticker_14.png`: Mèo xám lè lưỡi nháy mắt (20/06/2026)
-* `sticker_15.png`: Gấu hồng ôm chim xanh (10/07/2026)
-* `sticker_16.png`: Nhóm thú cầm loa cổ vũ (12/07/2026)
-* `sticker_17.png`: Mèo xám ngủ say zzz (10/08/2026)
-* `sticker_18.png`: Gấu trúc/chồn khóc lóc (15/08/2026)
-* `sticker_19.png`: Chú vịt xanh giơ tay chào (20/08/2026)
-* `sticker_20.png`: Hộp giấy màu nâu có mắt (22/08/2026)
-* `sticker_21.png`: Bé vịt đeo tai nghe ăn cơm (24/10/2026)
-* `sticker_22.png`: Bé vịt Hanwha Life Esports giơ tay tim (01/11/2026)
-* `sticker_23.png`: Bé vịt Hanwha Life Esports giơ nắm đấm cổ vũ (01/11/2026)
-* `sticker_24.png`: Bé vịt đeo tai nghe (16/11/2026)
-* `sticker_25.png`: Bé vịt ngó đầu sau bức tường (20/11/2026)
-* `sticker_26.png`: Bé vịt ngủ đắp chăn (21/11/2026)
-
-<FollowUp>
-Bạn tạo xong tệp **`my_messages.js`** và cập nhật **`map.js`**, **`part27.js`**, **`index.html`** thì mở lại trang **`qiynmiyu09312-create.github.io/Delight-pop/`** kiểm tra xem tin nhắn 2 bên trái/phải và 100% ảnh đã khớp chuẩn chưa nhé!
-</FollowUp>
