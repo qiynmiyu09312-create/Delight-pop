@@ -52,43 +52,55 @@ function createStickerEl(stInfo) {
 }
 
 async function loadAllParts() {
-  const files = ['data.js'];
-  for (let i = 2; i <= 36; i++) files.push('part' + i + '.js');
-  files.push('archive.js');
+  try {
+    const files = ['data.js'];
+    for (let i = 2; i <= 36; i++) files.push('part' + i + '.js');
+    files.push('archive.js');
 
-  for (const file of files) {
-    try {
-      const res = await fetch(file + '?v=' + Date.now());
-      if (!res.ok) continue;
-      const raw = await res.text();
-      (new Function(cleanJs(raw)))();
-    } catch (e) {}
+    const texts = await Promise.all(files.map(async file => {
+      try {
+        const res = await fetch(file + '?v=9');
+        if (!res.ok) return null;
+        return await res.text();
+      } catch (e) {
+        return null;
+      }
+    }));
+
+    texts.forEach(raw => {
+      if (!raw) return;
+      try {
+        (new Function(cleanJs(raw)))();
+      } catch (e) {}
+    });
+
+    allGroups = (new Array()).concat(window.POP_DATA.groups || new Array());
+    (window.POP_PARTS || new Array()).forEach(p => {
+      if (Array.isArray(p)) allGroups.push(...p);
+    });
+
+    const imgMap = window.EXACT_IMAGE_MAP || {};
+    allGroups.forEach(g => g.messages.forEach(m => {
+      if (m.media && imgMap[m.media]) m.media = imgMap[m.media];
+    }));
+
+    (window.MY_MESSAGES || new Array()).forEach(myMsg => {
+      const myKey = parseDateKey(myMsg.date);
+      let targetGroup = allGroups.find(g => parseDateKey(g.date) === myKey);
+      const msgObj = { time: myMsg.time, text: myMsg.text, media: myMsg.media, sender: 'me' };
+      if (targetGroup) {
+        targetGroup.messages.push(msgObj);
+        targetGroup.messages.sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+      } else {
+        allGroups.push({ date: myMsg.date, messages: [msgObj] });
+      }
+    });
+
+    allGroups.sort((a, b) => parseDateKey(a.date) - parseDateKey(b.date));
+    render();
+  } catch (err) {
+    document.getElementById('chatArea').textContent = 'Lỗi tải dữ liệu: ' + err.message;
   }
-
-  allGroups = (new Array()).concat(window.POP_DATA.groups || new Array());
-  (window.POP_PARTS || new Array()).forEach(p => {
-    if (Array.isArray(p)) allGroups.push(...p);
-  });
-
-  const imgMap = window.EXACT_IMAGE_MAP || {};
-  allGroups.forEach(g => g.messages.forEach(m => {
-    if (m.media && imgMap[m.media]) m.media = imgMap[m.media];
-  }));
-
-  (window.MY_MESSAGES || new Array()).forEach(myMsg => {
-    const myKey = parseDateKey(myMsg.date);
-    let targetGroup = allGroups.find(g => parseDateKey(g.date) === myKey);
-    const msgObj = { time: myMsg.time, text: myMsg.text, media: myMsg.media, sender: 'me' };
-    if (targetGroup) {
-      targetGroup.messages.push(msgObj);
-      targetGroup.messages.sort((a, b) => (a.time || '').localeCompare(b.time || ''));
-    } else {
-      allGroups.push({ date: myMsg.date, messages: [msgObj] });
-    }
-  });
-
-  allGroups.sort((a, b) => parseDateKey(a.date) - parseDateKey(b.date));
-  render();
 }
 
 function render(keyword = '') {
