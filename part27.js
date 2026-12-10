@@ -9,6 +9,7 @@ window.POP_PARTS.push([
       { time: "05:10", text: "나도 예전에는 커피가 이게 효과가 좋나 했는데\n눈이 번쩍 떠지더라" },
       { time: "05:11", text: "사진 없는데 오늘 미용실 가니까\n고민 해볼게" },
       { time: "16:18", media: "delight_26_3.jpg", text: "무슨차이냐" },
+            { time: "16:18", media: "delight_26_3b.jpg" },
       { time: "16:20", text: "수염은 비활동기간이다\n이해해" },
       { time: "16:21", text: "[Trả lời: 와 근데 너 여전히 셀카 못찍는다.]\n↳ 팬미에서만 잘 찍으면 되는 거야" },
       { time: "16:22", media: "delight_26_4.jpg", text: "이게\n작년 살 뺐을 때" },
