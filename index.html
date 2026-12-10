@@ -174,7 +174,7 @@
         if (ch === BS) { out += ch; esc = true; continue; }
         if (ch === '"') { inStr = !inStr; out += ch; continue; }
         if (inStr && (ch === NL || ch === CR)) {
-          if (ch === NL) out += BS + 'n';
+          if (ch === NL) out += BS + String.fromCharCode(110);
           continue;
         }
         out += ch;
