@@ -1,43 +1,8 @@
-window.POP_DATA = { profile: { name: "Delight", bio: "Đã 351 ngày bên nhau" }, groups: new Array() };
-window.POP_PARTS = new Array();
-window.POP_ARCHIVE = { groups: new Array() };
 let allGroups = new Array();
 let currentTab = 'all';
 let selectedMonth = 'all';
 let autoTranslate = false;
 const sheetImgCache = {};
-
-const BS = String.fromCharCode(92);
-const NL = String.fromCharCode(10);
-const CR = String.fromCharCode(13);
-
-function cleanJs(code) {
-  let out = '', inStr = false, esc = false;
-  for (let i = 0; i < code.length; i++) {
-    const ch = code[i];
-    if (esc) { out += ch; esc = false; continue; }
-    if (ch === BS) { out += ch; esc = true; continue; }
-    if (ch === '"') { inStr = !inStr; out += ch; continue; }
-    if (inStr && (ch === NL || ch === CR)) {
-      if (ch === NL) out += BS + String.fromCharCode(110);
-      continue;
-    }
-    out += ch;
-  }
-  return out;
-}
-
-function parseDateKey(dateStr) {
-  const m = (dateStr || '').match(/ngày\s+(\d+)\s+tháng\s+(\d+)[,\s]+(\d+)/i);
-  if (!m) return 99999999;
-  return parseInt(m[3], 10) * 10000 + parseInt(m[2], 10) * 100 + parseInt(m[1], 10);
-}
-
-function getMonthKey(dateStr) {
-  const m = (dateStr || '').match(/tháng\s+(\d+)[,\s]+(\d+)/i);
-  if (!m) return null;
-  return m[2] + '-' + m[1].padStart(2, '0');
-}
 
 function loadSheetImage(sheetName) {
   if (sheetImgCache[sheetName]) return sheetImgCache[sheetName];
@@ -83,10 +48,9 @@ function toggleAutoTranslate() {
 
 function buildMonthOptions() {
   const sel = document.getElementById('monthFilter');
-  const prev = sel.value;
   const set = new Set();
   allGroups.forEach(g => {
-    const mk = getMonthKey(g.date);
+    const mk = window.getMonthKey(g.date);
     if (mk) set.add(mk);
   });
   const sorted = Array.from(set).sort();
@@ -102,7 +66,6 @@ function buildMonthOptions() {
     opt.textContent = 'Tháng ' + parseInt(p[1], 10) + '/' + p[0];
     sel.appendChild(opt);
   });
-  if (sorted.includes(prev)) sel.value = prev;
 }
 
 function filterByMonth(val) {
@@ -111,64 +74,13 @@ function filterByMonth(val) {
   document.getElementById('chatArea').scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-async function loadAllParts() {
-  try {
-    const files = ['data.js'];
-    for (let i = 2; i <= 36; i++) files.push('part' + i + '.js');
-    files.push('archive.js');
-
-    const texts = await Promise.all(files.map(async file => {
-      try {
-        const res = await fetch(file + '?v=15');
-        if (!res.ok) return null;
-        return await res.text();
-      } catch (e) {
-        return null;
-      }
-    }));
-
-    texts.forEach(raw => {
-      if (!raw) return;
-      try { (new Function(cleanJs(raw)))(); } catch (e) {}
-    });
-
-    allGroups = (new Array()).concat(window.POP_DATA.groups || new Array());
-    (window.POP_PARTS || new Array()).forEach(p => {
-      if (Array.isArray(p)) allGroups.push(...p);
-    });
-
-    const imgMap = window.EXACT_IMAGE_MAP || {};
-    allGroups.forEach(g => g.messages.forEach(m => {
-      if (m.media && imgMap[m.media]) m.media = imgMap[m.media];
-    }));
-
-    (window.MY_MESSAGES || new Array()).forEach(myMsg => {
-      const myKey = parseDateKey(myMsg.date);
-      let target = allGroups.find(g => parseDateKey(g.date) === myKey);
-      const obj = { time: myMsg.time, text: myMsg.text, media: myMsg.media, sender: 'me' };
-      if (target) {
-        target.messages.push(obj);
-        target.messages.sort((a, b) => (a.time || '').localeCompare(b.time || ''));
-      } else {
-        allGroups.push({ date: myMsg.date, messages: [obj] });
-      }
-    });
-
-    allGroups.sort((a, b) => parseDateKey(a.date) - parseDateKey(b.date));
-    buildMonthOptions();
-    render();
-  } catch (err) {
-    document.getElementById('chatArea').textContent = 'Lỗi tải: ' + err.message;
-  }
-}
-
 function render(keyword = '') {
   const chatArea = document.getElementById('chatArea');
   chatArea.innerHTML = '';
   const source = currentTab === 'all' ? allGroups : (window.POP_ARCHIVE.groups || new Array());
   const kw = keyword.toLowerCase();
   const stMap = window.STICKER_MAP || {};
-  const list = source.filter(g => selectedMonth === 'all' || getMonthKey(g.date) === selectedMonth);
+  const list = source.filter(g => selectedMonth === 'all' || window.getMonthKey(g.date) === selectedMonth);
 
   if (!list.length) {
     const empty = document.createElement('div');
@@ -281,7 +193,6 @@ function render(keyword = '') {
 
       if (bubble.children.length === 0) return;
       if (hasSt && !hasBody) bubble.classList.add('sticker-only');
-
       col.appendChild(bubble);
 
       const full = transLines.join('\n');
@@ -305,3 +216,42 @@ function render(keyword = '') {
 
 function setTab(tab) {
   currentTab = tab;
+  document.getElementById('btnAll').classList.toggle('active', tab === 'all');
+  document.getElementById('btnArchive').classList.toggle('active', tab === 'archive');
+  render(document.getElementById('searchInput').value);
+}
+
+function openMedia() {
+  const gallery = document.getElementById('gallery');
+  gallery.innerHTML = '';
+  const imgMap = window.EXACT_IMAGE_MAP || {};
+  const unique = Object.values(imgMap).filter((v, i, a) => a.indexOf(v) === i);
+  const all = unique.concat(["6a96d4e71660ab6f83fb5bcc.MP4", "6a96d5501397673da4192114.MP4", "6a96d74211347c5038b503d4.MP4", "6a96d79e3ee1d77aa01052be.MP4"]);
+  all.forEach(src => {
+    const isVid = src.toLowerCase().endsWith('.mp4');
+    const el = document.createElement(isVid ? 'video' : 'img');
+    el.src = encodeURI(src);
+    el.onclick = () => viewFull(src);
+    gallery.appendChild(el);
+  });
+  document.getElementById('mediaDialog').showModal();
+}
+
+function viewFull(src) {
+  const box = document.getElementById('viewerContent');
+  box.innerHTML = '';
+  const isVid = src.toLowerCase().endsWith('.mp4');
+  const el = document.createElement(isVid ? 'video' : 'img');
+  el.src = encodeURI(src);
+  if (isVid) { el.controls = true; el.autoplay = true; }
+  box.appendChild(el);
+  document.getElementById('viewer').showModal();
+}
+
+document.getElementById('searchInput').addEventListener('input', e => render(e.target.value));
+
+window.fetchAllData().then(groups => {
+  allGroups = groups;
+  buildMonthOptions();
+  render();
+});
