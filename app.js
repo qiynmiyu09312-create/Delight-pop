@@ -5,7 +5,6 @@ let allGroups = new Array();
 let currentTab = 'all';
 let selectedMonth = 'all';
 let autoTranslate = false;
-const transCache = {};
 const sheetImgCache = {};
 
 const BS = String.fromCharCode(92);
@@ -37,29 +36,23 @@ function parseDateKey(dateStr) {
 function getMonthKey(dateStr) {
   const m = (dateStr || '').match(/tháng\s+(\d+)[,\s]+(\d+)/i);
   if (!m) return null;
-  const mm = m[1].padStart(2, '0');
-  return m[2] + '-' + mm;
+  return m[2] + '-' + m[1].padStart(2, '0');
 }
 
 function loadSheetImage(sheetName) {
   if (sheetImgCache[sheetName]) return sheetImgCache[sheetName];
   const base = sheetName.replace(/\.png\.jpg$/i, '').replace(/\.png$/i, '');
-  const candidates = [sheetName, base + '.png.jpg', base + '.png.JPG', base + '.PNG', base + '.JPG'];
-
+  const list = [sheetName, base + '.png.jpg', base + '.png.JPG', base + '.PNG', base + '.JPG'];
   sheetImgCache[sheetName] = new Promise(resolve => {
-    let idx = 0;
+    let i = 0;
     const img = new Image();
-    img.crossOrigin = 'anonymous';
     img.onload = () => resolve(img);
     img.onerror = () => {
-      idx++;
-      if (idx < candidates.length) {
-        img.src = encodeURI(candidates[idx]);
-      } else {
-        resolve(null);
-      }
+      i++;
+      if (i < list.length) img.src = encodeURI(list[i]);
+      else resolve(null);
     };
-    img.src = encodeURI(candidates[0]);
+    img.src = encodeURI(list[0]);
   });
   return sheetImgCache[sheetName];
 }
@@ -71,54 +64,13 @@ function createStickerEl(stInfo) {
   canvas.className = 'sticker-canvas';
   loadSheetImage(stInfo.sheet).then(img => {
     if (!img) return;
-    const cellW = img.naturalWidth / stInfo.cols;
-    const cellH = img.naturalHeight / stInfo.rows;
+    const cw = img.naturalWidth / stInfo.cols;
+    const ch = img.naturalHeight / stInfo.rows;
     const ctx = canvas.getContext('2d');
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(
-      img,
-      stInfo.col * cellW, stInfo.row * cellH, cellW, cellH,
-      0, 0, canvas.width, canvas.height
-    );
+    ctx.clearRect(0, 0, 184, 184);
+    ctx.drawImage(img, stInfo.col * cw, stInfo.row * ch, cw, ch, 0, 0, 184, 184);
   });
   return canvas;
-}
-
-function needsTranslation(text) {
-  if (!text) return false;
-  // Có chữ Hàn, Nhật hoặc tiếng Anh (từ 3 chữ cái Latinh liên tiếp trở lên, loại trừ từ tiếng Việt có dấu)
-  const hasKrJp = /[\uAC00-\uD7AF\u3040-\u30FF\u4E00-\u9FAF]/.test(text);
-  const hasViDiacritics = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i.test(text);
-  const hasEnWords = !hasViDiacritics && /[a-zA-Z]{3,}/.test(text.replace(/\[Trả lời:.*?\]/g, ''));
-  return hasKrJp || hasEnWords;
-}
-
-async function fetchTranslation(text) {
-  if (transCache[text]) return transCache[text];
-  try {
-    const url = 'https://googleapis.com' + encodeURIComponent(text);
-    const res = await fetch(url);
-    const data = await res.json();
-    const translated = (data[0] || []).map(item => item[0]).join('');
-    if (translated) transCache[text] = translated;
-    return translated || '';
-  } catch (e) {
-    return '(Không thể dịch lúc này)';
-  }
-}
-
-async function translateBubble(text, containerEl, btnEl) {
-  if (btnEl) btnEl.textContent = 'Đang dịch...';
-  const vi = await fetchTranslation(text);
-  if (btnEl) btnEl.remove();
-  if (!vi || vi.toLowerCase() === text.toLowerCase()) return;
-  let box = containerEl.querySelector('.trans-box');
-  if (!box) {
-    box = document.createElement('div');
-    box.className = 'trans-box';
-    containerEl.appendChild(box);
-  }
-  box.textContent = vi;
 }
 
 function toggleAutoTranslate() {
@@ -131,22 +83,26 @@ function toggleAutoTranslate() {
 
 function buildMonthOptions() {
   const sel = document.getElementById('monthFilter');
-  const currentVal = sel.value;
-  const months = new Set();
+  const prev = sel.value;
+  const set = new Set();
   allGroups.forEach(g => {
     const mk = getMonthKey(g.date);
-    if (mk) months.add(mk);
+    if (mk) set.add(mk);
   });
-  const sorted = Array.from(months).sort();
-  sel.innerHTML = '<option value="all">📅 Tất cả tháng</option>';
+  const sorted = Array.from(set).sort();
+  sel.innerHTML = '';
+  const allOpt = document.createElement('option');
+  allOpt.value = 'all';
+  allOpt.textContent = '📅 Tất cả tháng';
+  sel.appendChild(allOpt);
   sorted.forEach(mk => {
-    const parts = mk.split('-');
+    const p = mk.split('-');
     const opt = document.createElement('option');
     opt.value = mk;
-    opt.textContent = 'Tháng ' + parseInt(parts[1], 10) + '/' + parts[0];
+    opt.textContent = 'Tháng ' + parseInt(p[1], 10) + '/' + p[0];
     sel.appendChild(opt);
   });
-  if (sorted.includes(currentVal)) sel.value = currentVal;
+  if (sorted.includes(prev)) sel.value = prev;
 }
 
 function filterByMonth(val) {
@@ -163,7 +119,7 @@ async function loadAllParts() {
 
     const texts = await Promise.all(files.map(async file => {
       try {
-        const res = await fetch(file + '?v=12');
+        const res = await fetch(file + '?v=15');
         if (!res.ok) return null;
         return await res.text();
       } catch (e) {
@@ -173,9 +129,7 @@ async function loadAllParts() {
 
     texts.forEach(raw => {
       if (!raw) return;
-      try {
-        (new Function(cleanJs(raw)))();
-      } catch (e) {}
+      try { (new Function(cleanJs(raw)))(); } catch (e) {}
     });
 
     allGroups = (new Array()).concat(window.POP_DATA.groups || new Array());
@@ -190,13 +144,13 @@ async function loadAllParts() {
 
     (window.MY_MESSAGES || new Array()).forEach(myMsg => {
       const myKey = parseDateKey(myMsg.date);
-      let targetGroup = allGroups.find(g => parseDateKey(g.date) === myKey);
-      const msgObj = { time: myMsg.time, text: myMsg.text, media: myMsg.media, sender: 'me' };
-      if (targetGroup) {
-        targetGroup.messages.push(msgObj);
-        targetGroup.messages.sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+      let target = allGroups.find(g => parseDateKey(g.date) === myKey);
+      const obj = { time: myMsg.time, text: myMsg.text, media: myMsg.media, sender: 'me' };
+      if (target) {
+        target.messages.push(obj);
+        target.messages.sort((a, b) => (a.time || '').localeCompare(b.time || ''));
       } else {
-        allGroups.push({ date: myMsg.date, messages: [msgObj] });
+        allGroups.push({ date: myMsg.date, messages: [obj] });
       }
     });
 
@@ -204,7 +158,7 @@ async function loadAllParts() {
     buildMonthOptions();
     render();
   } catch (err) {
-    document.getElementById('chatArea').textContent = 'Lỗi tải dữ liệu: ' + err.message;
+    document.getElementById('chatArea').textContent = 'Lỗi tải: ' + err.message;
   }
 }
 
@@ -214,10 +168,9 @@ function render(keyword = '') {
   const source = currentTab === 'all' ? allGroups : (window.POP_ARCHIVE.groups || new Array());
   const kw = keyword.toLowerCase();
   const stMap = window.STICKER_MAP || {};
+  const list = source.filter(g => selectedMonth === 'all' || getMonthKey(g.date) === selectedMonth);
 
-  const monthFiltered = source.filter(g => selectedMonth === 'all' || getMonthKey(g.date) === selectedMonth);
-
-  if (!monthFiltered.length) {
+  if (!list.length) {
     const empty = document.createElement('div');
     empty.style.cssText = 'text-align:center;color:#fff;padding:20px;';
     empty.textContent = 'Không có dữ liệu tin nhắn.';
@@ -225,7 +178,7 @@ function render(keyword = '') {
     return;
   }
 
-  monthFiltered.forEach(group => {
+  list.forEach(group => {
     const filtered = group.messages.filter(m => !kw || (m.text && m.text.toLowerCase().includes(kw)));
     if (!filtered.length) return;
 
@@ -240,15 +193,15 @@ function render(keyword = '') {
     filtered.forEach(msg => {
       const isMe = (msg.sender === 'me');
       const sender = isMe ? 'me' : 'delight';
-      const isSameCluster = (!isMe && prevSender === 'delight' && msg.time === prevTime);
+      const isSame = (!isMe && prevSender === 'delight' && msg.time === prevTime);
       prevSender = sender;
       prevTime = msg.time;
 
       const row = document.createElement('div');
-      row.className = (isMe ? 'row-me' : 'row-delight') + (isSameCluster ? ' cont' : '');
+      row.className = (isMe ? 'row-me' : 'row-delight') + (isSame ? ' cont' : '');
 
       if (!isMe) {
-        if (!isSameCluster) {
+        if (!isSame) {
           const av = document.createElement('img');
           av.className = 'av-delight';
           av.src = 'avatar.png.JPG';
@@ -263,7 +216,7 @@ function render(keyword = '') {
       const col = document.createElement('div');
       col.className = isMe ? 'col-me' : 'col-delight';
 
-      if (!isSameCluster) {
+      if (!isSame) {
         const header = document.createElement('div');
         header.className = isMe ? 'name-me' : 'name-delight';
         if (isMe) {
@@ -291,8 +244,64 @@ function render(keyword = '') {
 
       const bubble = document.createElement('div');
       bubble.className = isMe ? 'bubble-me' : 'bubble-delight';
-      let hasSticker = false;
-      let hasTextOrMedia = false;
-      let translatableLines = [];
+      let hasSt = false;
+      let hasBody = false;
+      let transLines = new Array();
 
       if (msg.media) {
+        if (stMap[msg.media]) {
+          bubble.appendChild(createStickerEl(stMap[msg.media]));
+          hasSt = true;
+        } else {
+          const isVid = msg.media.toLowerCase().endsWith('.mp4');
+          const el = document.createElement(isVid ? 'video' : 'img');
+          el.src = encodeURI(msg.media);
+          if (isVid) el.controls = true;
+          el.onclick = () => viewFull(msg.media);
+          bubble.appendChild(el);
+          hasBody = true;
+        }
+      }
+
+      if (msg.text) {
+        msg.text.split('\n').forEach(line => {
+          const tr = line.trim();
+          if (stMap[tr]) {
+            bubble.appendChild(createStickerEl(stMap[tr]));
+            hasSt = true;
+          } else if (tr) {
+            const p = document.createElement('div');
+            p.textContent = line;
+            bubble.appendChild(p);
+            hasBody = true;
+            transLines.push(line);
+          }
+        });
+      }
+
+      if (bubble.children.length === 0) return;
+      if (hasSt && !hasBody) bubble.classList.add('sticker-only');
+
+      col.appendChild(bubble);
+
+      const full = transLines.join('\n');
+      if (full && window.needsTranslation && window.needsTranslation(full)) {
+        if (autoTranslate) {
+          window.translateBubble(full, bubble, null);
+        } else {
+          const tBtn = document.createElement('button');
+          tBtn.className = 'trans-btn';
+          tBtn.textContent = 'Dịch sang tiếng Việt';
+          tBtn.onclick = () => window.translateBubble(full, bubble, tBtn);
+          col.appendChild(tBtn);
+        }
+      }
+
+      row.appendChild(col);
+      chatArea.appendChild(row);
+    });
+  });
+}
+
+function setTab(tab) {
+  currentTab = tab;
