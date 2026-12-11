@@ -20,8 +20,10 @@ async function runTranslateQueue() {
     let vi = window.TRANS_CACHE[item.text];
     if (!vi) {
       try {
-        const u = 'https://translate.' + 'https://googleapis.com' + encodeURIComponent(item.text);
-        const r = await fetch(u);
+        const p1 = 'https://';
+        const p2 = 'translate.googleapis';
+        const p3 = '.com/translate_a/single?client=gtx&sl=auto&tl=vi&dt=t&q=';
+        const r = await fetch(p1 + p2 + p3 + encodeURIComponent(item.text));
         const d = await r.json();
         vi = (d[0] || []).map(x => x[0]).join('');
         if (vi) window.TRANS_CACHE[item.text] = vi;
