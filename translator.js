@@ -1,6 +1,6 @@
 window.TRANS_CACHE = {};
 window.TRANS_QUEUE = [];
-window.TRANS_RUNNING = false;
+window.TRANS_BUSY = false;
 
 window.needsTranslation = function(text) {
   if (!text) return false;
@@ -11,74 +11,39 @@ window.needsTranslation = function(text) {
   return hasKrJp || hasEn;
 };
 
-async function requestTranslate(text) {
-  if (window.TRANS_CACHE[text]) return window.TRANS_CACHE[text];
-  try {
-    const host = 'https://translate.' + 'googleapis.com';
-    const path = '/translate_a/single?client=gtx&sl=auto&tl=vi&dt=t&q=' + encodeURIComponent(text);
-    const res = await fetch(host + path);
-    if (res.ok) {
-      const data = await res.json();
-      const vi = (data[0] || []).map(item => item[0]).join('');
-      if (vi) {
-        window.TRANS_CACHE[text] = vi;
-        return vi;
-      }
-    }
-  } catch (e) {}
-
-  try {
-    const langPair = /[\u3040-\u30FF]/.test(text) ? 'ja|vi' : (/[\uAC00-\uD7AF]/.test(text) ? 'ko|vi' : 'en|vi');
-    const url2 = 'https://translated.net' + encodeURIComponent(text.slice(0, 450)) + '&langpair=' + langPair;
-    const res2 = await fetch(url2);
-    const data2 = await res2.json();
-    const vi2 = data2 && data2.responseData && data2.responseData.translatedText;
-    if (vi2) {
-      window.TRANS_CACHE[text] = vi2;
-      return vi2;
-    }
-  } catch (e) {}
-  return '';
-}
-
-async function processQueue() {
-  if (window.TRANS_RUNNING) return;
-  window.TRANS_RUNNING = true;
+async function runTranslateQueue() {
+  if (window.TRANS_BUSY) return;
+  window.TRANS_BUSY = true;
   while (window.TRANS_QUEUE.length > 0) {
-    const task = window.TRANS_QUEUE.shift();
-    if (!document.body.contains(task.containerEl)) continue;
-    const vi = await requestTranslate(task.text);
-    if (task.btnEl) task.btnEl.remove();
-    if (vi && vi.toLowerCase() !== task.text.toLowerCase()) {
-      let box = task.containerEl.querySelector('.trans-box');
+    const item = window.TRANS_QUEUE.shift();
+    if (!document.body.contains(item.el)) continue;
+    let vi = window.TRANS_CACHE[item.text];
+    if (!vi) {
+      try {
+        const u = 'https://translate.' + 'https://googleapis.com' + encodeURIComponent(item.text);
+        const r = await fetch(u);
+        const d = await r.json();
+        vi = (d[0] || []).map(x => x[0]).join('');
+        if (vi) window.TRANS_CACHE[item.text] = vi;
+      } catch (e) {}
+    }
+    if (item.btn) item.btn.remove();
+    if (vi && vi.toLowerCase() !== item.text.toLowerCase()) {
+      let box = item.el.querySelector('.trans-box');
       if (!box) {
         box = document.createElement('div');
         box.className = 'trans-box';
-        task.containerEl.appendChild(box);
+        item.el.appendChild(box);
       }
       box.textContent = vi;
     }
-    await new Promise(r => setTimeout(r, 80));
+    await new Promise(ok => setTimeout(ok, 120));
   }
-  window.TRANS_RUNNING = false;
+  window.TRANS_BUSY = false;
 }
 
-window.translateBubble = function(text, containerEl, btnEl) {
-  if (btnEl) btnEl.textContent = 'Đang dịch...';
-  if (window.TRANS_CACHE[text]) {
-    if (btnEl) btnEl.remove();
-    const vi = window.TRANS_CACHE[text];
-    if (vi && vi.toLowerCase() !== text.toLowerCase()) {
-      let box = containerEl.querySelector('.trans-box');
-      if (!box) {
-        box = document.createElement('div');
-        box.className = 'trans-box';
-        containerEl.appendChild(box);
-      }
-      box.textContent = vi;
-    }
-    return;
-  }
-  window.TRANS_QUEUE.push({ text, containerEl, btnEl });
-  processQueue();
+window.translateBubble = function(text, el, btn) {
+  if (btn) btn.textContent = 'Đang dịch...';
+  window.TRANS_QUEUE.push({ text: text, el: el, btn: btn });
+  runTranslateQueue();
 };
