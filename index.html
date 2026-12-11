@@ -15,9 +15,7 @@
       box-shadow: 0 0 25px rgba(0,0,0,0.35);
       display: flex; flex-direction: column; position: relative; overflow: hidden;
     }
-    @media (max-width: 600px) {
-      .app { max-width: 100%; box-shadow: none; }
-    }
+    @media (max-width: 600px) { .app { max-width: 100%; box-shadow: none; } }
     .topbar {
       padding: calc(10px + env(safe-area-inset-top)) 12px 10px;
       background: linear-gradient(to bottom, rgba(0,0,0,0.45), rgba(0,0,0,0.05));
@@ -34,7 +32,6 @@
     }
     .btn.active { background: #fff; color: #3b5998; font-weight: bold; border-color: #fff; }
     .month-select option { color: #222; background: #fff; }
-
     .chat-area { flex: 1; padding: 10px 12px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; -webkit-overflow-scrolling: touch; }
     .date-badge {
       align-self: center; background: rgba(0,0,0,0.3); color: #fff;
@@ -55,7 +52,6 @@
       box-shadow: 0 1px 4px rgba(0,0,0,0.1);
     }
     .row-delight.cont .bubble-delight { border-top-left-radius: 16px; }
-
     .row-me { display: flex; align-items: flex-end; width: 100%; justify-content: flex-end; margin-top: 2px; }
     .col-me { display: flex; flex-direction: column; align-items: flex-end; max-width: 80%; }
     .name-me { font-size: 11px; color: #fff; margin-bottom: 3px; text-shadow: 0 1px 2px rgba(0,0,0,0.55); display: flex; align-items: center; gap: 4px; }
@@ -66,41 +62,20 @@
       font-size: 14px; line-height: 1.45; white-space: pre-wrap; word-break: break-word;
       box-shadow: 0 1px 4px rgba(0,0,0,0.12);
     }
-
-    .trans-box {
-      margin-top: 5px; padding-top: 5px;
-      border-top: 1px dashed rgba(0,0,0,0.15);
-      font-size: 13px; color: #2b547e;
-    }
-    .bubble-me .trans-box {
-      border-top-color: rgba(255,255,255,0.35);
-      color: #e6f0ff;
-    }
-    .trans-btn {
-      display: inline-block; margin-top: 3px; font-size: 10px;
-      color: rgba(255,255,255,0.9); background: rgba(0,0,0,0.22);
-      padding: 2px 7px; border-radius: 10px; cursor: pointer; border: none;
-    }
-
+    .trans-box { margin-top: 5px; padding-top: 5px; border-top: 1px dashed rgba(0,0,0,0.15); font-size: 13px; color: #2b547e; }
+    .bubble-me .trans-box { border-top-color: rgba(255,255,255,0.35); color: #e6f0ff; }
+    .trans-btn { display: inline-block; margin-top: 3px; font-size: 10px; color: rgba(255,255,255,0.9); background: rgba(0,0,0,0.22); padding: 2px 7px; border-radius: 10px; cursor: pointer; border: none; }
     .sticker-only { background: transparent !important; box-shadow: none !important; padding: 2px 0 !important; }
     .sticker-canvas { width: 92px; height: 92px; display: block; border-radius: 10px; }
     .bubble-delight img, .bubble-delight video, .bubble-me img, .bubble-me video { max-width: 100%; border-radius: 12px; display: block; cursor: pointer; }
-
     .bottom-bar {
       padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
-      background: rgba(255,255,255,0.96);
-      backdrop-filter: blur(10px); border-top: 1px solid rgba(0,0,0,0.08);
+      background: rgba(255,255,255,0.96); backdrop-filter: blur(10px);
+      border-top: 1px solid rgba(0,0,0,0.08);
       display: flex; align-items: center; gap: 6px; flex-shrink: 0;
     }
-    .bottom-bar input {
-      flex: 1; padding: 8px 13px; border: none; background: #eef1f5;
-      border-radius: 20px; font-size: 13px; outline: none; color: #222; min-width: 0;
-    }
-    .icon-btn {
-      width: 32px; height: 32px; border-radius: 50%; border: none; flex-shrink: 0;
-      background: #eef1f5; color: #444; font-size: 14px; cursor: pointer;
-      display: flex; align-items: center; justify-content: center; font-weight: bold;
-    }
+    .bottom-bar input { flex: 1; padding: 8px 13px; border: none; background: #eef1f5; border-radius: 20px; font-size: 13px; outline: none; color: #222; min-width: 0; }
+    .icon-btn { width: 32px; height: 32px; border-radius: 50%; border: none; flex-shrink: 0; background: #eef1f5; color: #444; font-size: 14px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-weight: bold; }
     dialog { border: none; border-radius: 16px; width: 92%; max-width: 440px; padding: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
     dialog::backdrop { background: rgba(0,0,0,0.6); }
     .gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; max-height: 60vh; overflow-y: auto; margin-top: 10px; }
@@ -144,25 +119,11 @@
     </div>
     <div id="viewerContent"></div>
   </dialog>
-  <script src="map.js?v=12"></script>
-  <script src="my_messages.js?v=12"></script>
-  <script src="sticker_map.js?v=12"></script>
-  <script src="app.js?v=12"></script>
-</body>
-</html>
-html
-  <script src="map.js?v=15"></script>
-  <script src="my_messages.js?v=15"></script>
-  <script src="sticker_map.js?v=15"></script>
-  <script src="translator.js?v=15"></script>
-    <script src="map.js?v=20"></script>
-  <script src="my_messages.js?v=20"></script>
-  <script src="sticker_map.js?v=20"></script>
-  <script src="translator.js?v=20"></script>
-  <script src="loader.js?v=20"></script>
-  <script src="app.js?v=20"></script>
-</body>
-</html>
-script src="app.js?v=15"></script>
+  <script src="map.js?v=25"></script>
+  <script src="my_messages.js?v=25"></script>
+  <script src="sticker_map.js?v=25"></script>
+  <script src="translator.js?v=25"></script>
+  <script src="loader.js?v=25"></script>
+  <script src="app.js?v=25"></script>
 </body>
 </html>
