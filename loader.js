@@ -1,6 +1,6 @@
-window.POP_DATA = { profile: { name: "Delight", bio: "Đã 351 ngày bên nhau" }, groups: new Array() };
-window.POP_PARTS = new Array();
-window.POP_ARCHIVE = { groups: new Array() };
+window.POP_DATA = { profile: { name: "Delight", bio: "Đã 351 ngày bên nhau" }, groups: [] };
+window.POP_PARTS = [];
+window.POP_ARCHIVE = { groups: [] };
 
 window.parseDateKey = function(dateStr) {
   const m = (dateStr || '').match(/ngày\s+(\d+)\s+tháng\s+(\d+)[,\s]+(\d+)/i);
@@ -15,17 +15,14 @@ window.getMonthKey = function(dateStr) {
 };
 
 window.cleanJs = function(code) {
-  const BS = String.fromCharCode(92);
-  const NL = String.fromCharCode(10);
-  const CR = String.fromCharCode(13);
   let out = '', inStr = false, esc = false;
   for (let i = 0; i < code.length; i++) {
     const ch = code[i];
     if (esc) { out += ch; esc = false; continue; }
-    if (ch === BS) { out += ch; esc = true; continue; }
+    if (ch === '\\') { out += ch; esc = true; continue; }
     if (ch === '"') { inStr = !inStr; out += ch; continue; }
-    if (inStr && (ch === NL || ch === CR)) {
-      if (ch === NL) out += BS + String.fromCharCode(110);
+    if (inStr && (ch === '\n' || ch === '\r')) {
+      if (ch === '\n') out += '\\n';
       continue;
     }
     out += ch;
@@ -38,22 +35,17 @@ window.fetchAllData = async function() {
   for (let i = 2; i <= 36; i++) files.push('part' + i + '.js');
   files.push('archive.js');
 
-  const texts = await Promise.all(files.map(async file => {
+  for (const file of files) {
     try {
-      const res = await fetch(file + '?v=20');
-      return res.ok ? await res.text() : null;
-    } catch (e) {
-      return null;
-    }
-  }));
+      const res = await fetch(file + '?v=25');
+      if (!res.ok) continue;
+      const raw = await res.text();
+      (new Function(window.cleanJs(raw)))();
+    } catch (e) {}
+  }
 
-  texts.forEach(raw => {
-    if (!raw) return;
-    try { (new Function(window.cleanJs(raw)))(); } catch (e) {}
-  });
-
-  const groups = (new Array()).concat(window.POP_DATA.groups || new Array());
-  (window.POP_PARTS || new Array()).forEach(p => {
+  const groups = [].concat(window.POP_DATA.groups || []);
+  (window.POP_PARTS || []).forEach(p => {
     if (Array.isArray(p)) groups.push(...p);
   });
 
@@ -62,7 +54,7 @@ window.fetchAllData = async function() {
     if (m.media && imgMap[m.media]) m.media = imgMap[m.media];
   }));
 
-  (window.MY_MESSAGES || new Array()).forEach(myMsg => {
+  (window.MY_MESSAGES || []).forEach(myMsg => {
     const myKey = window.parseDateKey(myMsg.date);
     let target = groups.find(g => window.parseDateKey(g.date) === myKey);
     const obj = { time: myMsg.time, text: myMsg.text, media: myMsg.media, sender: 'me' };
