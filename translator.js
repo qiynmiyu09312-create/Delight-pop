@@ -14,9 +14,9 @@ window.translateBubble = async function(text, containerEl, btnEl) {
   let vi = window.TRANS_CACHE[text];
   if (!vi) {
     try {
-      const base = 'https://googleapis.com';
-      const params = '?client=gtx&sl=auto&tl=vi&dt=t&q=' + encodeURIComponent(text);
-      const res = await fetch(base + params);
+      const host = 'https://translate.' + 'googleapis.com';
+      const path = '/translate_a/single?client=gtx&sl=auto&tl=vi&dt=t&q=' + encodeURIComponent(text);
+      const res = await fetch(host + path);
       const data = await res.json();
       vi = (data[0] || []).map(item => item[0]).join('');
       if (vi) window.TRANS_CACHE[text] = vi;
