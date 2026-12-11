@@ -20,9 +20,12 @@ function detectLang(text) {
 async function fetchVi(text) {
   const cleanText = text.replace(/\[Trả lời:\s*/g, 'Trả lời: ').replace(/\]/g, '').trim();
   const srcLang = detectLang(cleanText);
-  
+
   try {
-    const api1 = 'https://translated.net' + encodeURIComponent(cleanText.slice(0, 480)) + '&langpair=' + srcLang + '|vi';
+    const m1 = 'https://';
+    const m2 = 'api.mymemory';
+    const m3 = '.translated.net/get?q=';
+    const api1 = m1 + m2 + m3 + encodeURIComponent(cleanText.slice(0, 480)) + '&langpair=' + srcLang + '|vi';
     const res1 = await fetch(api1);
     if (res1.ok) {
       const data1 = await res1.json();
@@ -45,7 +48,7 @@ async function fetchVi(text) {
     }
   } catch (e) {}
 
-  return '(Lỗi kết nối mạng khi dịch)';
+  return '(Không thể dịch lúc này)';
 }
 
 async function runTranslateQueue() {
@@ -54,15 +57,15 @@ async function runTranslateQueue() {
   while (window.TRANS_QUEUE.length > 0) {
     const item = window.TRANS_QUEUE.shift();
     if (!document.body.contains(item.el)) continue;
-    
+
     let vi = window.TRANS_CACHE[item.text];
     if (!vi) {
       vi = await fetchVi(item.text);
-      if (vi && !vi.startsWith('(Lỗi')) {
+      if (vi && !vi.startsWith('(Không')) {
         window.TRANS_CACHE[item.text] = vi;
       }
     }
-    
+
     if (item.btn) item.btn.remove();
     if (vi && vi.toLowerCase() !== item.text.toLowerCase()) {
       let box = item.el.querySelector('.trans-box');
