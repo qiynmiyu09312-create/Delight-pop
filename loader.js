@@ -31,13 +31,14 @@ window.cleanJs = function(code) {
 };
 
 window.fetchAllData = async function() {
+  const ver = Date.now();
   const files = ['data.js'];
   for (let i = 2; i <= 36; i++) files.push('part' + i + '.js');
   files.push('archive.js');
 
   for (const file of files) {
     try {
-      const res = await fetch(file + '?v=25');
+      const res = await fetch(file + '?v=' + ver);
       if (!res.ok) continue;
       const raw = await res.text();
       (new Function(window.cleanJs(raw)))();
