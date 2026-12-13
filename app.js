@@ -1,5 +1,6 @@
-let allGroups = [];
+let allGroups = new Array();
 let currentTab = 'all';
+let selectedDateFilter = 'all';
 let autoTranslate = false;
 const sheetImgCache = {};
 
@@ -10,7 +11,7 @@ let activeCalYear = 2025;
 let activeCalMonth = 12;
 
 document.getElementById('nicknameInput').value = userNickname;
-document.getElementById('nicknameInput').addEventListener('input', function(e) {
+document.getElementById('nicknameInput').addEventListener('input', e => {
   userNickname = e.target.value.trim() || 'Tôi';
   localStorage.setItem('delight_nickname', userNickname);
 });
@@ -19,11 +20,11 @@ function loadSheetImage(sheetName) {
   if (sheetImgCache[sheetName]) return sheetImgCache[sheetName];
   const base = sheetName.replace(/\.png\.jpg$/i, '').replace(/\.png$/i, '');
   const list = [sheetName, base + '.png.jpg', base + '.png.JPG', base + '.PNG', base + '.JPG'];
-  sheetImgCache[sheetName] = new Promise(function(resolve) {
+  sheetImgCache[sheetName] = new Promise(resolve => {
     let i = 0;
     const img = new Image();
-    img.onload = function() { resolve(img); };
-    img.onerror = function() {
+    img.onload = () => resolve(img);
+    img.onerror = () => {
       i++;
       if (i < list.length) img.src = encodeURI(list[i]);
       else resolve(null);
@@ -38,7 +39,7 @@ function createStickerEl(stInfo) {
   canvas.width = 184;
   canvas.height = 184;
   canvas.className = 'sticker-canvas';
-  loadSheetImage(stInfo.sheet).then(function(img) {
+  loadSheetImage(stInfo.sheet).then(img => {
     if (!img) return;
     const cw = img.naturalWidth / stInfo.cols;
     const ch = img.naturalHeight / stInfo.rows;
@@ -49,65 +50,65 @@ function createStickerEl(stInfo) {
   return canvas;
 }
 
-/* ===== BỘ QUẢN LÝ DỊCH TỰ ĐỘNG TƯƠNG THÍCH 100% TRÊN ĐIỆN THOẠI (SAFARI & CHROME MOBILE) ===== */
-let transQueue = [];
-let isProcessingQueue = false;
-let scanScrollTimer = null;
-
-function isElementNearViewport(el) {
-  if (!el || !el.getBoundingClientRect) return false;
-  const rect = el.getBoundingClientRect();
-  if (rect.width === 0 && rect.height === 0) return false;
-  const vh = window.innerHeight || document.documentElement.clientHeight || 800;
-  return rect.bottom >= -300 && rect.top <= vh + 400;
+function createSmartImg(mediaName) {
+  const img = document.createElement('img');
+  const dotIdx = mediaName.lastIndexOf('.');
+  const base = dotIdx > -1 ? mediaName.slice(0, dotIdx) : mediaName;
+  const origExt = dotIdx > -1 ? mediaName.slice(dotIdx) : '';
+  const candidates = [];
+  const add = s => { if (s && candidates.indexOf(s) === -1) candidates.push(s); };
+  const addAllExts = nameBase => {
+    add(nameBase);
+    ['.PNG', '.png', '.JPG', '.jpg', '.JPEG', '.jpeg', '.WEBP', '.webp', '.png.JPG', '.png.jpg'].forEach(ext => {
+      add(nameBase + ext);
+      add(nameBase.toLowerCase() + ext);
+      add(nameBase.toUpperCase() + ext);
+    });
+  };
+  add(mediaName);
+  if (origExt) {
+    add(base.toLowerCase() + origExt);
+    add(base.toUpperCase() + origExt);
+  }
+  addAllExts(base);
+  ['media/', 'images/', 'img/', 'assets/', 'posts/'].forEach(dir => {
+    add(dir + mediaName);
+    addAllExts(dir + base);
+  });
+  let idx = 0;
+  let currentSrc = candidates[0];
+  img.onerror = () => {
+    idx++;
+    if (idx < candidates.length) {
+      currentSrc = candidates[idx];
+      img.src = encodeURI(currentSrc);
+    }
+  };
+  img.onclick = () => viewFull(currentSrc);
+  img.src = encodeURI(currentSrc);
+  return img;
 }
 
-function scanVisibleAndTranslate() {
+function triggerVisibleTranslations() {
   if (!autoTranslate) return;
-  const targets = document.querySelectorAll('[data-trans-text]');
-  targets.forEach(function(el) {
-    if (el.getAttribute('data-trans-queued') === '1') return;
-    const existing = el.querySelector('.trans-box');
-    if (existing && !existing.textContent.includes('Bấm để dịch lại')) {
-      el.setAttribute('data-trans-queued', '1');
-      return;
-    }
-    if (isElementNearViewport(el)) {
-      el.setAttribute('data-trans-queued', '1');
-      const text = el.getAttribute('data-trans-text');
-      const btn = el.parentElement ? el.parentElement.querySelector('.trans-btn') : null;
-      if (text) {
-        transQueue.push({ text: text, el: el, btn: btn });
-      }
+  const chatArea = document.getElementById('chatArea');
+  if (!chatArea) return;
+  const rect = chatArea.getBoundingClientRect();
+  const pending = chatArea.querySelectorAll('[data-trans-text]');
+  let delay = 0;
+  pending.forEach(bubble => {
+    if (bubble.dataset.transStarted === '1') return;
+    const bRect = bubble.getBoundingClientRect();
+    if (bRect.bottom >= rect.top - 250 && bRect.top <= rect.bottom + 400) {
+      bubble.dataset.transStarted = '1';
+      const txt = bubble.dataset.transText;
+      const tBtn = bubble.parentElement ? bubble.parentElement.querySelector('.trans-btn') : null;
+      setTimeout(() => {
+        if (window.translateBubble) window.translateBubble(txt, bubble, tBtn);
+      }, delay);
+      delay += 120;
     }
   });
-  processTransQueue();
-}
-
-async function processTransQueue() {
-  if (isProcessingQueue) return;
-  isProcessingQueue = true;
-  while (transQueue.length > 0) {
-    if (!autoTranslate) {
-      transQueue = [];
-      break;
-    }
-    const item = transQueue.shift();
-    if (!item || !document.body.contains(item.el)) continue;
-    if (window.translateBubble) {
-      try {
-        await window.translateBubble(item.text, item.el, item.btn);
-      } catch (e) {}
-      await new Promise(function(r) { setTimeout(r, 120); });
-    }
-  }
-  isProcessingQueue = false;
-}
-
-function scheduleVisibleScan() {
-  if (!autoTranslate) return;
-  if (scanScrollTimer) clearTimeout(scanScrollTimer);
-  scanScrollTimer = setTimeout(scanVisibleAndTranslate, 150);
 }
 
 function toggleAutoTranslate() {
@@ -122,14 +123,9 @@ function toggleAutoTranslate() {
     wBtn.classList.toggle('active', autoTranslate);
     wBtn.textContent = autoTranslate ? '🌐 Dịch: Bật' : '🌐 Dịch: Tắt';
   }
-  if (autoTranslate) {
-    document.querySelectorAll('[data-trans-queued]').forEach(function(el) {
-      el.removeAttribute('data-trans-queued');
-    });
-    scanVisibleAndTranslate();
-  } else {
-    transQueue = [];
-  }
+  renderOnThisDay();
+  render(document.getElementById('searchInput').value);
+  if (autoTranslate) setTimeout(triggerVisibleTranslations, 60);
 }
 
 function enterChat(mode) {
@@ -140,37 +136,44 @@ function enterChat(mode) {
   }
   document.getElementById('welcomeScreen').classList.add('hidden');
   document.getElementById('chatView').classList.remove('hidden');
-  currentTab = (mode === 'archive') ? 'archive' : (mode === 'hearts' ? 'hearts' : 'all');
+
+  selectedDateFilter = 'all';
+  if (mode === 'archive') {
+    currentTab = 'archive';
+  } else if (mode === 'hearts') {
+    currentTab = 'hearts';
+  } else {
+    currentTab = 'all';
+  }
+
   render(document.getElementById('searchInput').value);
+
   const chatArea = document.getElementById('chatArea');
-  setTimeout(function() {
+  setTimeout(() => {
     if (mode === 'continue') {
-      const saved = parseInt(localStorage.getItem('delight_last_scroll') || '0', 10);
-      chatArea.scrollTop = saved || chatArea.scrollHeight;
+      const savedScroll = parseInt(localStorage.getItem('delight_last_scroll') || '0', 10);
+      chatArea.scrollTop = savedScroll || chatArea.scrollHeight;
     } else if (mode === 'latest') {
       chatArea.scrollTop = chatArea.scrollHeight;
     } else {
       chatArea.scrollTop = 0;
     }
-    if (autoTranslate) scanVisibleAndTranslate();
-  }, 80);
+    triggerVisibleTranslations();
+  }, 60);
 }
 
 function backToWelcome() {
-  localStorage.setItem('delight_last_scroll', document.getElementById('chatArea').scrollTop);
+  const chatArea = document.getElementById('chatArea');
+  localStorage.setItem('delight_last_scroll', chatArea.scrollTop);
   document.getElementById('chatView').classList.add('hidden');
   document.getElementById('welcomeScreen').classList.remove('hidden');
-  renderOnThisDay();
 }
 
-document.getElementById('chatArea').addEventListener('scroll', function() {
-  localStorage.setItem('delight_last_scroll', document.getElementById('chatArea').scrollTop);
-  scheduleVisibleScan();
-}, { passive: true });
-
-document.getElementById('welcomeScreen').addEventListener('scroll', function() {
-  scheduleVisibleScan();
-}, { passive: true });
+document.getElementById('chatArea').addEventListener('scroll', () => {
+  const chatArea = document.getElementById('chatArea');
+  localStorage.setItem('delight_last_scroll', chatArea.scrollTop);
+  triggerVisibleTranslations();
+});
 
 function toggleSearchBar(forceState) {
   const drawer = document.getElementById('searchDrawer');
@@ -190,6 +193,8 @@ function parseYMD(dateStr) {
   if (m) return { y: parseInt(m[1], 10), m: parseInt(m[2], 10), d: parseInt(m[3], 10) };
   m = dateStr.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
   if (m) return { y: parseInt(m[3], 10), m: parseInt(m[2], 10), d: parseInt(m[1], 10) };
+  m = dateStr.match(/ngày\s+(\d+)\s+tháng\s+(\d+)[,\s]+(\d{4})/i);
+  if (m) return { y: parseInt(m[3], 10), m: parseInt(m[2], 10), d: parseInt(m[1], 10) };
   return null;
 }
 
@@ -201,20 +206,22 @@ function getDateKey(dateStr) {
 
 function openCalendar() {
   const years = new Set();
-  allGroups.forEach(function(g) {
+  allGroups.forEach(g => {
     const p = parseYMD(g.date);
     if (p) years.add(p.y);
   });
   if (years.size === 0) years.add(new Date().getFullYear());
-  const sortedYears = Array.from(years).sort(function(a, b) { return a - b; });
+
+  const sortedYears = Array.from(years).sort((a, b) => a - b);
   const ySel = document.getElementById('calYearSelect');
   ySel.innerHTML = '';
-  sortedYears.forEach(function(y) {
+  sortedYears.forEach(y => {
     const opt = document.createElement('option');
     opt.value = y;
     opt.textContent = 'Năm ' + y;
     ySel.appendChild(opt);
   });
+
   const mSel = document.getElementById('calMonthSelect');
   mSel.innerHTML = '';
   for (let i = 1; i <= 12; i++) {
@@ -223,6 +230,7 @@ function openCalendar() {
     opt.textContent = 'Tháng ' + i;
     mSel.appendChild(opt);
   }
+
   ySel.value = activeCalYear;
   mSel.value = activeCalMonth;
   renderCalendarGrid();
@@ -235,7 +243,7 @@ function changeCalMonth(delta) {
   if (m < 1) { m = 12; y--; }
   if (m > 12) { m = 1; y++; }
   const ySel = document.getElementById('calYearSelect');
-  if (!Array.from(ySel.options).some(function(o) { return parseInt(o.value, 10) === y; })) return;
+  if (!Array.from(ySel.options).some(o => parseInt(o.value, 10) === y)) return;
   ySel.value = y;
   document.getElementById('calMonthSelect').value = m;
   renderCalendarGrid();
@@ -244,95 +252,113 @@ function changeCalMonth(delta) {
 function renderCalendarGrid() {
   activeCalYear = parseInt(document.getElementById('calYearSelect').value, 10);
   activeCalMonth = parseInt(document.getElementById('calMonthSelect').value, 10);
+
   const msgDates = new Set();
-  allGroups.forEach(function(g) {
+  allGroups.forEach(g => {
     const p = parseYMD(g.date);
-    if (p && p.y === activeCalYear && p.m === activeCalMonth) msgDates.add(p.d);
+    if (p && p.y === activeCalYear && p.m === activeCalMonth) {
+      msgDates.add(p.d);
+    }
   });
+
   const grid = document.getElementById('calGrid');
   grid.innerHTML = '';
+
   const firstWeekday = new Date(activeCalYear, activeCalMonth - 1, 1).getDay();
   const daysInMonth = new Date(activeCalYear, activeCalMonth, 0).getDate();
+
   for (let i = 0; i < firstWeekday; i++) {
     grid.appendChild(document.createElement('div'));
   }
+
   for (let d = 1; d <= daysInMonth; d++) {
-    (function(dayNum) {
-      const cell = document.createElement('div');
-      cell.className = 'cal-day';
-      const key = activeCalYear + '-' + String(activeCalMonth).padStart(2, '0') + '-' + String(dayNum).padStart(2, '0');
-      const num = document.createElement('span');
-      num.textContent = dayNum;
-      cell.appendChild(num);
-      if (msgDates.has(dayNum)) {
-        cell.classList.add('has-msg');
-        const dot = document.createElement('div');
-        dot.className = 'cal-dot';
-        cell.appendChild(dot);
-        cell.onclick = function() {
-          document.getElementById('calendarDialog').close();
-          jumpToDate(key);
-        };
-      }
-      grid.appendChild(cell);
-    })(d);
+    const cell = document.createElement('div');
+    cell.className = 'cal-day';
+    const key = activeCalYear + '-' + String(activeCalMonth).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+    if (selectedDateFilter === key) cell.classList.add('active-day');
+
+    const num = document.createElement('span');
+    num.textContent = d;
+    cell.appendChild(num);
+
+    if (msgDates.has(d)) {
+      cell.classList.add('has-msg');
+      const dot = document.createElement('div');
+      dot.className = 'cal-dot';
+      cell.appendChild(dot);
+      cell.onclick = () => {
+        document.getElementById('calendarDialog').close();
+        jumpToDate(key);
+      };
+    }
+    grid.appendChild(cell);
   }
 }
 
 function jumpToDate(dateKey) {
   currentTab = 'all';
+  selectedDateFilter = 'all';
   render(document.getElementById('searchInput').value);
-  setTimeout(function() {
-    const el = document.querySelector('[data-date-key="' + dateKey + '"]');
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    setTimeout(scanVisibleAndTranslate, 350);
+  setTimeout(() => {
+    const target = document.querySelector('[data-date-key="' + dateKey + '"]');
+    if (target) {
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    triggerVisibleTranslations();
   }, 60);
 }
 
 function jumpToLatest() {
   document.getElementById('calendarDialog').close();
   currentTab = 'all';
+  selectedDateFilter = 'all';
   render('');
   const chatArea = document.getElementById('chatArea');
-  setTimeout(function() {
+  setTimeout(() => {
     chatArea.scrollTop = chatArea.scrollHeight;
-    if (autoTranslate) scanVisibleAndTranslate();
-  }, 60);
+    triggerVisibleTranslations();
+  }, 50);
 }
 
 function renderOnThisDay() {
   const otdList = document.getElementById('otdList');
   const otdDateLabel = document.getElementById('otdDateLabel');
   if (!otdList || !allGroups.length) return;
+
   const now = new Date();
   const targetM = now.getMonth() + 1;
   const targetD = now.getDate();
-  let matched = allGroups.find(function(g) {
+
+  let matched = allGroups.find(g => {
     const p = parseYMD(g.date);
     return p && p.m === targetM && p.d === targetD;
   });
+
   if (!matched) matched = allGroups[allGroups.length - 1];
+
   otdDateLabel.textContent = matched.date || '';
   otdList.innerHTML = '';
   const stMap = window.STICKER_MAP || {};
+  const previewMsgs = matched.messages.filter(m => m.sender !== 'me').slice(0, 4);
 
-  matched.messages.filter(function(m) { return m.sender !== 'me'; }).slice(0, 4).forEach(function(msg) {
+  previewMsgs.forEach((msg, idx) => {
     const row = document.createElement('div');
     row.className = 'otd-item';
     const av = document.createElement('img');
     av.className = 'otd-av';
     av.src = 'avatar.png.JPG';
     row.appendChild(av);
+
     const body = document.createElement('div');
     body.className = 'otd-body';
     const meta = document.createElement('div');
     meta.className = 'otd-meta';
     meta.innerHTML = '<strong>Delight</strong> <span style="color:#5b86c5;">✓</span> <span>' + (msg.time || '') + '</span>';
     body.appendChild(meta);
+
     const bub = document.createElement('div');
     bub.className = 'otd-bubble';
     let plainText = '';
-
     if (msg.media && stMap[msg.media]) {
       bub.style.background = 'transparent';
       bub.style.padding = '0';
@@ -351,22 +377,20 @@ function renderOnThisDay() {
     body.appendChild(bub);
 
     if (plainText && window.needsTranslation && window.needsTranslation(plainText)) {
-      bub.setAttribute('data-trans-text', plainText);
-      const tBtn = document.createElement('button');
-      tBtn.className = 'trans-btn';
-      tBtn.style.cssText = 'display:block;margin-top:4px;background:#e5e7eb;color:#374151;';
-      tBtn.textContent = 'Dịch sang tiếng Việt';
-      tBtn.onclick = function() {
-        if (window.translateBubble) window.translateBubble(plainText, bub, tBtn);
-      };
-      body.appendChild(tBtn);
+      if (autoTranslate) {
+        setTimeout(() => window.translateBubble(plainText, bub, null), idx * 150);
+      } else {
+        const tBtn = document.createElement('button');
+        tBtn.style.cssText = 'display:block;margin-top:4px;font-size:11px;color:#3b5998;background:#eef2ff;border:none;padding:2px 8px;border-radius:10px;cursor:pointer;';
+        tBtn.textContent = 'Dịch sang tiếng Việt';
+        tBtn.onclick = () => window.translateBubble(plainText, bub, tBtn);
+        body.appendChild(tBtn);
+      }
     }
 
     row.appendChild(body);
     otdList.appendChild(row);
   });
-
-  if (autoTranslate) setTimeout(scanVisibleAndTranslate, 50);
 }
 
 function toggleLike(msgId, btnEl) {
@@ -387,11 +411,11 @@ function buildStickerDrawer() {
   const drawer = document.getElementById('stickerDrawer');
   const stMap = window.STICKER_MAP || {};
   drawer.innerHTML = '';
-  Object.keys(stMap).forEach(function(key) {
+  Object.keys(stMap).forEach(key => {
     const item = document.createElement('div');
     item.className = 'sticker-pick-item';
     item.appendChild(createStickerEl(stMap[key]));
-    item.onclick = function() { sendUserSticker(key); };
+    item.onclick = () => sendUserSticker(key);
     drawer.appendChild(item);
   });
 }
@@ -426,35 +450,35 @@ function sendUserSticker(stickerKey) {
   chatArea.scrollTop = chatArea.scrollHeight;
 }
 
-function render(keyword) {
-  keyword = keyword || '';
+function render(keyword = '') {
   const chatArea = document.getElementById('chatArea');
   chatArea.innerHTML = '';
-  const source = currentTab === 'archive' ? ((window.POP_ARCHIVE && window.POP_ARCHIVE.groups) || []) : allGroups;
+  const source = currentTab === 'archive' ? ((window.POP_ARCHIVE && window.POP_ARCHIVE.groups) || new Array()) : allGroups;
   const kw = keyword.toLowerCase();
   const stMap = window.STICKER_MAP || {};
 
-  const displayGroups = source.map(function(g) {
-    return { date: g.date, messages: g.messages.slice() };
-  });
+  const displayGroups = source.map(g => ({ date: g.date, messages: g.messages.slice() }));
   if (customUserMessages.length > 0 && currentTab === 'all') {
     if (displayGroups.length > 0) {
-      displayGroups[displayGroups.length - 1].messages.push.apply(displayGroups[displayGroups.length - 1].messages, customUserMessages);
+      displayGroups[displayGroups.length - 1].messages.push(...customUserMessages);
     } else {
       displayGroups.push({ date: 'Hôm nay', messages: customUserMessages.slice() });
     }
   }
 
   if (!displayGroups.length) {
-    chatArea.innerHTML = '<div style="text-align:center;color:#fff;padding:20px;">Không có dữ liệu tin nhắn.</div>';
+    const empty = document.createElement('div');
+    empty.style.cssText = 'text-align:center;color:#fff;padding:20px;';
+    empty.textContent = 'Không có dữ liệu tin nhắn.';
+    chatArea.appendChild(empty);
     return;
   }
 
-  displayGroups.forEach(function(group) {
-    const filtered = group.messages.filter(function(m, mIdx) {
+  displayGroups.forEach(group => {
+    const filtered = group.messages.filter((m, mIdx) => {
       const msgId = group.date + '_' + mIdx;
-      if (currentTab === 'hearts' && likedMessages.indexOf(msgId) === -1) return false;
-      if (kw && !(m.text && m.text.toLowerCase().indexOf(kw) > -1)) return false;
+      if (currentTab === 'hearts' && !likedMessages.includes(msgId)) return false;
+      if (kw && !(m.text && m.text.toLowerCase().includes(kw))) return false;
       return true;
     });
     if (!filtered.length) return;
@@ -468,10 +492,10 @@ function render(keyword) {
     let prevSender = null;
     let prevTime = null;
 
-    filtered.forEach(function(msg, mIdx) {
+    filtered.forEach((msg, mIdx) => {
       const isMe = (msg.sender === 'me');
       const sender = isMe ? 'me' : 'delight';
-      const isSame = (!isMe && prevSender === 'delight' && msg.time === prevTime);
+      const isSame = (!isMe && prevSender === 'delight' && msg.time && msg.time === prevTime);
       prevSender = sender;
       prevTime = msg.time;
 
@@ -522,11 +546,12 @@ function render(keyword) {
 
       const bubbleWrap = document.createElement('div');
       bubbleWrap.className = 'bubble-wrap';
+
       const bubble = document.createElement('div');
       bubble.className = isMe ? 'bubble-me' : 'bubble-delight';
       let hasSt = false;
       let hasBody = false;
-      const transLines = [];
+      let transLines = new Array();
 
       if (msg.media) {
         if (stMap[msg.media]) {
@@ -534,18 +559,22 @@ function render(keyword) {
           hasSt = true;
         } else {
           const isVid = msg.media.toLowerCase().endsWith('.mp4');
-          const el = document.createElement(isVid ? 'video' : 'img');
-          el.src = encodeURI(msg.media);
-          if (isVid) el.controls = true;
-          el.onclick = function() { viewFull(msg.media); };
-          bubble.appendChild(el);
+          if (isVid) {
+            const el = document.createElement('video');
+            el.src = encodeURI(msg.media);
+            el.controls = true;
+            el.onclick = () => viewFull(msg.media);
+            bubble.appendChild(el);
+          } else {
+            bubble.appendChild(createSmartImg(msg.media));
+          }
           hasBody = true;
         }
       }
 
       if (msg.text) {
         const processedText = msg.text.replace(/\{nickname\}|\{\{nickname\}\}/gi, userNickname);
-        processedText.split('\n').forEach(function(line) {
+        processedText.split('\n').forEach(line => {
           const tr = line.trim();
           if (stMap[tr]) {
             bubble.appendChild(createStickerEl(stMap[tr]));
@@ -567,10 +596,10 @@ function render(keyword) {
       if (!isMe) {
         const msgId = group.date + '_' + mIdx;
         const hBtn = document.createElement('button');
-        const isLiked = likedMessages.indexOf(msgId) > -1;
+        const isLiked = likedMessages.includes(msgId);
         hBtn.className = 'heart-btn' + (isLiked ? ' liked' : '');
         hBtn.textContent = isLiked ? '♥' : '♡';
-        hBtn.onclick = function() { toggleLike(msgId, hBtn); };
+        hBtn.onclick = () => toggleLike(msgId, hBtn);
         bubbleWrap.appendChild(hBtn);
       }
 
@@ -578,13 +607,11 @@ function render(keyword) {
 
       const full = transLines.join('\n');
       if (full && window.needsTranslation && window.needsTranslation(full)) {
-        bubble.setAttribute('data-trans-text', full);
+        bubble.dataset.transText = full;
         const tBtn = document.createElement('button');
         tBtn.className = 'trans-btn';
         tBtn.textContent = 'Dịch sang tiếng Việt';
-        tBtn.onclick = function() {
-          if (window.translateBubble) window.translateBubble(full, bubble, tBtn);
-        };
+        tBtn.onclick = () => window.translateBubble(full, bubble, tBtn);
         col.appendChild(tBtn);
       }
 
@@ -593,21 +620,25 @@ function render(keyword) {
     });
   });
 
-  if (autoTranslate) setTimeout(scanVisibleAndTranslate, 50);
+  if (autoTranslate) setTimeout(triggerVisibleTranslations, 60);
 }
 
 function openMedia() {
   const gallery = document.getElementById('gallery');
   gallery.innerHTML = '';
   const imgMap = window.EXACT_IMAGE_MAP || {};
-  const unique = Object.values(imgMap).filter(function(v, i, a) { return a.indexOf(v) === i; });
+  const unique = Object.values(imgMap).filter((v, i, a) => a.indexOf(v) === i);
   const all = unique.concat(["6a96d4e71660ab6f83fb5bcc.MP4", "6a96d5501397673da4192114.MP4", "6a96d74211347c5038b503d4.MP4", "6a96d79e3ee1d77aa01052be.MP4"]);
-  all.forEach(function(src) {
+  all.forEach(src => {
     const isVid = src.toLowerCase().endsWith('.mp4');
-    const el = document.createElement(isVid ? 'video' : 'img');
-    el.src = encodeURI(src);
-    el.onclick = function() { viewFull(src); };
-    gallery.appendChild(el);
+    if (isVid) {
+      const el = document.createElement('video');
+      el.src = encodeURI(src);
+      el.onclick = () => viewFull(src);
+      gallery.appendChild(el);
+    } else {
+      gallery.appendChild(createSmartImg(src));
+    }
   });
   document.getElementById('mediaDialog').showModal();
 }
@@ -623,9 +654,9 @@ function viewFull(src) {
   document.getElementById('viewer').showModal();
 }
 
-document.getElementById('searchInput').addEventListener('input', function(e) { render(e.target.value); });
+document.getElementById('searchInput').addEventListener('input', e => render(e.target.value));
 
-window.fetchAllData().then(function(groups) {
+window.fetchAllData().then(groups => {
   allGroups = groups;
   if (allGroups.length > 0) {
     const lastP = parseYMD(allGroups[allGroups.length - 1].date);
