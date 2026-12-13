@@ -49,6 +49,65 @@ function createStickerEl(stInfo) {
   return canvas;
 }
 
+/* ===== BỘ QUẢN LÝ DỊCH TỰ ĐỘNG THÔNG MINH (CHỈ DỊCH TIN ĐANG HIỂN THỊ TRÊN MÀN HÌNH) ===== */
+let visibleTransObserver = null;
+let transQueue = [];
+let isProcessingQueue = false;
+
+async function processTransQueue() {
+  if (isProcessingQueue) return;
+  isProcessingQueue = true;
+  while (transQueue.length > 0) {
+    if (!autoTranslate) {
+      transQueue = [];
+      break;
+    }
+    const item = transQueue.shift();
+    if (!item || !document.body.contains(item.el)) continue;
+    if (item.el.querySelector('.trans-box') && !item.el.querySelector('.trans-box').textContent.includes('Bấm để dịch lại')) continue;
+    if (window.translateBubble) {
+      try {
+        await window.translateBubble(item.text, item.el, item.btn);
+      } catch (e) {}
+      await new Promise(function(r) { setTimeout(r, 150); });
+    }
+  }
+  isProcessingQueue = false;
+}
+
+function enqueueTranslation(text, el, btn) {
+  transQueue.push({ text: text, el: el, btn: btn });
+  processTransQueue();
+}
+
+function setupAutoTranslateObserver() {
+  if (visibleTransObserver) visibleTransObserver.disconnect();
+  if (!autoTranslate) return;
+
+  const targets = document.querySelectorAll('[data-trans-text]');
+  if ('IntersectionObserver' in window) {
+    visibleTransObserver = new IntersectionObserver(function(entries) {
+      entries.forEach(function(entry) {
+        if (entry.isIntersecting) {
+          const el = entry.target;
+          visibleTransObserver.unobserve(el);
+          const text = el.getAttribute('data-trans-text');
+          const btn = el.parentElement ? el.parentElement.querySelector('.trans-btn') : null;
+          if (text) enqueueTranslation(text, el, btn);
+        }
+      });
+    }, { rootMargin: '250px 0px' });
+
+    targets.forEach(function(el) { visibleTransObserver.observe(el); });
+  } else {
+    targets.forEach(function(el) {
+      const text = el.getAttribute('data-trans-text');
+      const btn = el.parentElement ? el.parentElement.querySelector('.trans-btn') : null;
+      if (text) enqueueTranslation(text, el, btn);
+    });
+  }
+}
+
 function toggleAutoTranslate() {
   autoTranslate = !autoTranslate;
   const btn = document.getElementById('btnTrans');
@@ -61,8 +120,12 @@ function toggleAutoTranslate() {
     wBtn.classList.toggle('active', autoTranslate);
     wBtn.textContent = autoTranslate ? '🌐 Dịch: Bật' : '🌐 Dịch: Tắt';
   }
-  renderOnThisDay();
-  render(document.getElementById('searchInput').value);
+  if (autoTranslate) {
+    setupAutoTranslateObserver();
+  } else {
+    transQueue = [];
+    if (visibleTransObserver) visibleTransObserver.disconnect();
+  }
 }
 
 function enterChat(mode) {
@@ -85,6 +148,7 @@ function enterChat(mode) {
     } else {
       chatArea.scrollTop = 0;
     }
+    if (autoTranslate) setupAutoTranslateObserver();
   }, 60);
 }
 
@@ -212,6 +276,7 @@ function jumpToDate(dateKey) {
   setTimeout(function() {
     const el = document.querySelector('[data-date-key="' + dateKey + '"]');
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (autoTranslate) setupAutoTranslateObserver();
   }, 60);
 }
 
@@ -220,20 +285,10 @@ function jumpToLatest() {
   currentTab = 'all';
   render('');
   const chatArea = document.getElementById('chatArea');
-  setTimeout(function() { chatArea.scrollTop = chatArea.scrollHeight; }, 60);
-}
-
-function triggerTransSafe(text, bubbleEl, btnEl, delayMs) {
-  if (!text || !window.needsTranslation || !window.needsTranslation(text)) return;
-  if (autoTranslate) {
-    setTimeout(function() {
-      if (window.translateBubble) window.translateBubble(text, bubbleEl, null);
-    }, delayMs || 0);
-  } else if (btnEl) {
-    btnEl.onclick = function() {
-      if (window.translateBubble) window.translateBubble(text, bubbleEl, btnEl);
-    };
-  }
+  setTimeout(function() {
+    chatArea.scrollTop = chatArea.scrollHeight;
+    if (autoTranslate) setupAutoTranslateObserver();
+  }, 60);
 }
 
 function renderOnThisDay() {
@@ -251,7 +306,6 @@ function renderOnThisDay() {
   otdDateLabel.textContent = matched.date || '';
   otdList.innerHTML = '';
   const stMap = window.STICKER_MAP || {};
-  let delayCounter = 0;
 
   matched.messages.filter(function(m) { return m.sender !== 'me'; }).slice(0, 4).forEach(function(msg) {
     const row = document.createElement('div');
@@ -288,22 +342,22 @@ function renderOnThisDay() {
     body.appendChild(bub);
 
     if (plainText && window.needsTranslation && window.needsTranslation(plainText)) {
-      if (autoTranslate) {
-        triggerTransSafe(plainText, bub, null, delayCounter * 120);
-        delayCounter++;
-      } else {
-        const tBtn = document.createElement('button');
-        tBtn.className = 'trans-btn';
-        tBtn.style.cssText = 'display:block;margin-top:4px;background:#e5e7eb;color:#374151;';
-        tBtn.textContent = 'Dịch sang tiếng Việt';
-        triggerTransSafe(plainText, bub, tBtn, 0);
-        body.appendChild(tBtn);
-      }
+      bub.setAttribute('data-trans-text', plainText);
+      const tBtn = document.createElement('button');
+      tBtn.className = 'trans-btn';
+      tBtn.style.cssText = 'display:block;margin-top:4px;background:#e5e7eb;color:#374151;';
+      tBtn.textContent = 'Dịch sang tiếng Việt';
+      tBtn.onclick = function() {
+        if (window.translateBubble) window.translateBubble(plainText, bub, tBtn);
+      };
+      body.appendChild(tBtn);
     }
 
     row.appendChild(body);
     otdList.appendChild(row);
   });
+
+  if (autoTranslate) setupAutoTranslateObserver();
 }
 
 function toggleLike(msgId, btnEl) {
@@ -370,7 +424,6 @@ function render(keyword) {
   const source = currentTab === 'archive' ? ((window.POP_ARCHIVE && window.POP_ARCHIVE.groups) || []) : allGroups;
   const kw = keyword.toLowerCase();
   const stMap = window.STICKER_MAP || {};
-  let autoTransQueueIndex = 0;
 
   const displayGroups = source.map(function(g) {
     return { date: g.date, messages: g.messages.slice() };
@@ -516,22 +569,22 @@ function render(keyword) {
 
       const full = transLines.join('\n');
       if (full && window.needsTranslation && window.needsTranslation(full)) {
-        if (autoTranslate) {
-          triggerTransSafe(full, bubble, null, autoTransQueueIndex * 90);
-          autoTransQueueIndex++;
-        } else {
-          const tBtn = document.createElement('button');
-          tBtn.className = 'trans-btn';
-          tBtn.textContent = 'Dịch sang tiếng Việt';
-          triggerTransSafe(full, bubble, tBtn, 0);
-          col.appendChild(tBtn);
-        }
+        bubble.setAttribute('data-trans-text', full);
+        const tBtn = document.createElement('button');
+        tBtn.className = 'trans-btn';
+        tBtn.textContent = 'Dịch sang tiếng Việt';
+        tBtn.onclick = function() {
+          if (window.translateBubble) window.translateBubble(full, bubble, tBtn);
+        };
+        col.appendChild(tBtn);
       }
 
       row.appendChild(col);
       chatArea.appendChild(row);
     });
   });
+
+  if (autoTranslate) setupAutoTranslateObserver();
 }
 
 function openMedia() {
