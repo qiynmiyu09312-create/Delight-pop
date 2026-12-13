@@ -31,14 +31,15 @@ window.cleanJs = function(code) {
 };
 
 window.fetchAllData = async function() {
-  const ver = Date.now();
+  const ver = Date.now() + '_' + Math.random().toString(36).slice(2);
   const files = ['data.js'];
   for (let i = 2; i <= 36; i++) files.push('part' + i + '.js');
   files.push('archive.js');
 
   for (const file of files) {
     try {
-      const res = await fetch(file + '?v=' + ver);
+      const opts = (file === 'archive.js') ? { cache: 'no-store' } : {};
+      const res = await fetch(file + '?v=' + ver, opts);
       if (!res.ok) continue;
       const raw = await res.text();
       (new Function(window.cleanJs(raw)))();
