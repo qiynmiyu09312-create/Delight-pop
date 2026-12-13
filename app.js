@@ -1,4 +1,4 @@
-let allGroups = [];
+let allGroups = new Array();
 let currentTab = 'all';
 let selectedDateFilter = 'all';
 let autoTranslate = false;
@@ -65,7 +65,6 @@ function toggleAutoTranslate() {
   render(document.getElementById('searchInput').value);
 }
 
-/* ===== ĐIỀU HƯỚNG GIỮA TRANG ĐĂNG NHẬP & KHUNG CHAT ===== */
 function enterChat(mode) {
   const nickVal = document.getElementById('nicknameInput').value.trim();
   if (nickVal) {
@@ -111,7 +110,6 @@ document.getElementById('chatArea').addEventListener('scroll', () => {
   localStorage.setItem('delight_last_scroll', chatArea.scrollTop);
 });
 
-/* ===== TÌM KIẾM ===== */
 function toggleSearchBar(forceState) {
   const drawer = document.getElementById('searchDrawer');
   const next = typeof forceState === 'boolean' ? forceState : !drawer.classList.contains('open');
@@ -124,7 +122,6 @@ function toggleSearchBar(forceState) {
   }
 }
 
-/* ===== CHUẨN HÓA NGÀY & LỊCH (CALENDAR) ===== */
 function parseYMD(dateStr) {
   if (!dateStr) return null;
   let m = dateStr.match(/(\d{4})[.\-\/년\s]+(\d{1,2})[.\-\/월\s]+(\d{1,2})/);
@@ -137,7 +134,7 @@ function parseYMD(dateStr) {
 function getDateKey(dateStr) {
   const p = parseYMD(dateStr);
   if (!p) return dateStr;
-  return `${p.y}-${String(p.m).padStart(2, '0')}-${String(p.d).padStart(2, '0')}`;
+  return p.y + '-' + String(p.m).padStart(2, '0') + '-' + String(p.d).padStart(2, '0');
 }
 
 function openCalendar() {
@@ -210,7 +207,7 @@ function renderCalendarGrid() {
   for (let d = 1; d <= daysInMonth; d++) {
     const cell = document.createElement('div');
     cell.className = 'cal-day';
-    const key = `${activeCalYear}-${String(activeCalMonth).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const key = activeCalYear + '-' + String(activeCalMonth).padStart(2, '0') + '-' + String(d).padStart(2, '0');
     if (selectedDateFilter === key) cell.classList.add('active-day');
 
     const num = document.createElement('span');
@@ -236,7 +233,7 @@ function jumpToDate(dateKey) {
   selectedDateFilter = 'all';
   render(document.getElementById('searchInput').value);
   setTimeout(() => {
-    const target = document.querySelector(`[data-date-key="${dateKey}"]`);
+    const target = document.querySelector('[data-date-key="' + dateKey + '"]');
     if (target) {
       target.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
@@ -252,7 +249,6 @@ function jumpToLatest() {
   setTimeout(() => { chatArea.scrollTop = chatArea.scrollHeight; }, 50);
 }
 
-/* ===== KHU VỰC "DELIGHT NGÀY NÀY 1 NĂM TRƯỚC" ===== */
 function renderOnThisDay() {
   const otdList = document.getElementById('otdList');
   const otdDateLabel = document.getElementById('otdDateLabel');
@@ -286,7 +282,7 @@ function renderOnThisDay() {
     body.className = 'otd-body';
     const meta = document.createElement('div');
     meta.className = 'otd-meta';
-    meta.innerHTML = `<strong>Delight</strong> <span style="color:#5b86c5;">✓</span> <span>${msg.time || ''}</span>`;
+    meta.innerHTML = '<strong>Delight</strong> <span style="color:#5b86c5;">✓</span> <span>' + (msg.time || '') + '</span>';
     body.appendChild(meta);
 
     const bub = document.createElement('div');
@@ -295,3 +291,10 @@ function renderOnThisDay() {
       bub.style.background = 'transparent';
       bub.style.padding = '0';
       bub.appendChild(createStickerEl(stMap[msg.media]));
+    } else if (msg.text) {
+      const tr = msg.text.trim();
+      if (stMap[tr]) {
+        bub.style.background = 'transparent';
+        bub.style.padding = '0';
+        bub.appendChild(createStickerEl(stMap[tr]));
+      } else {
