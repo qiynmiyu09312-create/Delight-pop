@@ -49,10 +49,40 @@ function createStickerEl(stInfo) {
   return canvas;
 }
 
-/* ===== BỘ QUẢN LÝ DỊCH TỰ ĐỘNG THÔNG MINH (CHỈ DỊCH TIN ĐANG HIỂN THỊ TRÊN MÀN HÌNH) ===== */
-let visibleTransObserver = null;
+/* ===== BỘ QUẢN LÝ DỊCH TỰ ĐỘNG TƯƠNG THÍCH 100% TRÊN ĐIỆN THOẠI (SAFARI & CHROME MOBILE) ===== */
 let transQueue = [];
 let isProcessingQueue = false;
+let scanScrollTimer = null;
+
+function isElementNearViewport(el) {
+  if (!el || !el.getBoundingClientRect) return false;
+  const rect = el.getBoundingClientRect();
+  if (rect.width === 0 && rect.height === 0) return false;
+  const vh = window.innerHeight || document.documentElement.clientHeight || 800;
+  return rect.bottom >= -300 && rect.top <= vh + 400;
+}
+
+function scanVisibleAndTranslate() {
+  if (!autoTranslate) return;
+  const targets = document.querySelectorAll('[data-trans-text]');
+  targets.forEach(function(el) {
+    if (el.getAttribute('data-trans-queued') === '1') return;
+    const existing = el.querySelector('.trans-box');
+    if (existing && !existing.textContent.includes('Bấm để dịch lại')) {
+      el.setAttribute('data-trans-queued', '1');
+      return;
+    }
+    if (isElementNearViewport(el)) {
+      el.setAttribute('data-trans-queued', '1');
+      const text = el.getAttribute('data-trans-text');
+      const btn = el.parentElement ? el.parentElement.querySelector('.trans-btn') : null;
+      if (text) {
+        transQueue.push({ text: text, el: el, btn: btn });
+      }
+    }
+  });
+  processTransQueue();
+}
 
 async function processTransQueue() {
   if (isProcessingQueue) return;
@@ -64,48 +94,20 @@ async function processTransQueue() {
     }
     const item = transQueue.shift();
     if (!item || !document.body.contains(item.el)) continue;
-    if (item.el.querySelector('.trans-box') && !item.el.querySelector('.trans-box').textContent.includes('Bấm để dịch lại')) continue;
     if (window.translateBubble) {
       try {
         await window.translateBubble(item.text, item.el, item.btn);
       } catch (e) {}
-      await new Promise(function(r) { setTimeout(r, 150); });
+      await new Promise(function(r) { setTimeout(r, 120); });
     }
   }
   isProcessingQueue = false;
 }
 
-function enqueueTranslation(text, el, btn) {
-  transQueue.push({ text: text, el: el, btn: btn });
-  processTransQueue();
-}
-
-function setupAutoTranslateObserver() {
-  if (visibleTransObserver) visibleTransObserver.disconnect();
+function scheduleVisibleScan() {
   if (!autoTranslate) return;
-
-  const targets = document.querySelectorAll('[data-trans-text]');
-  if ('IntersectionObserver' in window) {
-    visibleTransObserver = new IntersectionObserver(function(entries) {
-      entries.forEach(function(entry) {
-        if (entry.isIntersecting) {
-          const el = entry.target;
-          visibleTransObserver.unobserve(el);
-          const text = el.getAttribute('data-trans-text');
-          const btn = el.parentElement ? el.parentElement.querySelector('.trans-btn') : null;
-          if (text) enqueueTranslation(text, el, btn);
-        }
-      });
-    }, { rootMargin: '250px 0px' });
-
-    targets.forEach(function(el) { visibleTransObserver.observe(el); });
-  } else {
-    targets.forEach(function(el) {
-      const text = el.getAttribute('data-trans-text');
-      const btn = el.parentElement ? el.parentElement.querySelector('.trans-btn') : null;
-      if (text) enqueueTranslation(text, el, btn);
-    });
-  }
+  if (scanScrollTimer) clearTimeout(scanScrollTimer);
+  scanScrollTimer = setTimeout(scanVisibleAndTranslate, 150);
 }
 
 function toggleAutoTranslate() {
@@ -121,10 +123,12 @@ function toggleAutoTranslate() {
     wBtn.textContent = autoTranslate ? '🌐 Dịch: Bật' : '🌐 Dịch: Tắt';
   }
   if (autoTranslate) {
-    setupAutoTranslateObserver();
+    document.querySelectorAll('[data-trans-queued]').forEach(function(el) {
+      el.removeAttribute('data-trans-queued');
+    });
+    scanVisibleAndTranslate();
   } else {
     transQueue = [];
-    if (visibleTransObserver) visibleTransObserver.disconnect();
   }
 }
 
@@ -148,8 +152,8 @@ function enterChat(mode) {
     } else {
       chatArea.scrollTop = 0;
     }
-    if (autoTranslate) setupAutoTranslateObserver();
-  }, 60);
+    if (autoTranslate) scanVisibleAndTranslate();
+  }, 80);
 }
 
 function backToWelcome() {
@@ -161,7 +165,12 @@ function backToWelcome() {
 
 document.getElementById('chatArea').addEventListener('scroll', function() {
   localStorage.setItem('delight_last_scroll', document.getElementById('chatArea').scrollTop);
-});
+  scheduleVisibleScan();
+}, { passive: true });
+
+document.getElementById('welcomeScreen').addEventListener('scroll', function() {
+  scheduleVisibleScan();
+}, { passive: true });
 
 function toggleSearchBar(forceState) {
   const drawer = document.getElementById('searchDrawer');
@@ -276,7 +285,7 @@ function jumpToDate(dateKey) {
   setTimeout(function() {
     const el = document.querySelector('[data-date-key="' + dateKey + '"]');
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    if (autoTranslate) setupAutoTranslateObserver();
+    setTimeout(scanVisibleAndTranslate, 350);
   }, 60);
 }
 
@@ -287,7 +296,7 @@ function jumpToLatest() {
   const chatArea = document.getElementById('chatArea');
   setTimeout(function() {
     chatArea.scrollTop = chatArea.scrollHeight;
-    if (autoTranslate) setupAutoTranslateObserver();
+    if (autoTranslate) scanVisibleAndTranslate();
   }, 60);
 }
 
@@ -357,7 +366,7 @@ function renderOnThisDay() {
     otdList.appendChild(row);
   });
 
-  if (autoTranslate) setupAutoTranslateObserver();
+  if (autoTranslate) setTimeout(scanVisibleAndTranslate, 50);
 }
 
 function toggleLike(msgId, btnEl) {
@@ -584,7 +593,7 @@ function render(keyword) {
     });
   });
 
-  if (autoTranslate) setupAutoTranslateObserver();
+  if (autoTranslate) setTimeout(scanVisibleAndTranslate, 50);
 }
 
 function openMedia() {
