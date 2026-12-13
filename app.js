@@ -61,6 +61,7 @@ function toggleAutoTranslate() {
     wBtn.classList.toggle('active', autoTranslate);
     wBtn.textContent = autoTranslate ? '🌐 Dịch: Bật' : '🌐 Dịch: Tắt';
   }
+  renderOnThisDay();
   render(document.getElementById('searchInput').value);
 }
 
@@ -91,6 +92,7 @@ function backToWelcome() {
   localStorage.setItem('delight_last_scroll', document.getElementById('chatArea').scrollTop);
   document.getElementById('chatView').classList.add('hidden');
   document.getElementById('welcomeScreen').classList.remove('hidden');
+  renderOnThisDay();
 }
 
 document.getElementById('chatArea').addEventListener('scroll', function() {
@@ -221,6 +223,19 @@ function jumpToLatest() {
   setTimeout(function() { chatArea.scrollTop = chatArea.scrollHeight; }, 60);
 }
 
+function triggerTransSafe(text, bubbleEl, btnEl, delayMs) {
+  if (!text || !window.needsTranslation || !window.needsTranslation(text)) return;
+  if (autoTranslate) {
+    setTimeout(function() {
+      if (window.translateBubble) window.translateBubble(text, bubbleEl, null);
+    }, delayMs || 0);
+  } else if (btnEl) {
+    btnEl.onclick = function() {
+      if (window.translateBubble) window.translateBubble(text, bubbleEl, btnEl);
+    };
+  }
+}
+
 function renderOnThisDay() {
   const otdList = document.getElementById('otdList');
   const otdDateLabel = document.getElementById('otdDateLabel');
@@ -236,6 +251,8 @@ function renderOnThisDay() {
   otdDateLabel.textContent = matched.date || '';
   otdList.innerHTML = '';
   const stMap = window.STICKER_MAP || {};
+  let delayCounter = 0;
+
   matched.messages.filter(function(m) { return m.sender !== 'me'; }).slice(0, 4).forEach(function(msg) {
     const row = document.createElement('div');
     row.className = 'otd-item';
@@ -251,6 +268,8 @@ function renderOnThisDay() {
     body.appendChild(meta);
     const bub = document.createElement('div');
     bub.className = 'otd-bubble';
+    let plainText = '';
+
     if (msg.media && stMap[msg.media]) {
       bub.style.background = 'transparent';
       bub.style.padding = '0';
@@ -262,10 +281,26 @@ function renderOnThisDay() {
         bub.style.padding = '0';
         bub.appendChild(createStickerEl(stMap[tr]));
       } else {
-        bub.textContent = msg.text.replace(/\{nickname\}|\{\{nickname\}\}/gi, userNickname);
+        plainText = msg.text.replace(/\{nickname\}|\{\{nickname\}\}/gi, userNickname);
+        bub.textContent = plainText;
       }
     }
     body.appendChild(bub);
+
+    if (plainText && window.needsTranslation && window.needsTranslation(plainText)) {
+      if (autoTranslate) {
+        triggerTransSafe(plainText, bub, null, delayCounter * 120);
+        delayCounter++;
+      } else {
+        const tBtn = document.createElement('button');
+        tBtn.className = 'trans-btn';
+        tBtn.style.cssText = 'display:block;margin-top:4px;background:#e5e7eb;color:#374151;';
+        tBtn.textContent = 'Dịch sang tiếng Việt';
+        triggerTransSafe(plainText, bub, tBtn, 0);
+        body.appendChild(tBtn);
+      }
+    }
+
     row.appendChild(body);
     otdList.appendChild(row);
   });
@@ -335,6 +370,7 @@ function render(keyword) {
   const source = currentTab === 'archive' ? ((window.POP_ARCHIVE && window.POP_ARCHIVE.groups) || []) : allGroups;
   const kw = keyword.toLowerCase();
   const stMap = window.STICKER_MAP || {};
+  let autoTransQueueIndex = 0;
 
   const displayGroups = source.map(function(g) {
     return { date: g.date, messages: g.messages.slice() };
@@ -481,12 +517,13 @@ function render(keyword) {
       const full = transLines.join('\n');
       if (full && window.needsTranslation && window.needsTranslation(full)) {
         if (autoTranslate) {
-          window.translateBubble(full, bubble, null);
+          triggerTransSafe(full, bubble, null, autoTransQueueIndex * 90);
+          autoTransQueueIndex++;
         } else {
           const tBtn = document.createElement('button');
           tBtn.className = 'trans-btn';
           tBtn.textContent = 'Dịch sang tiếng Việt';
-          tBtn.onclick = function() { window.translateBubble(full, bubble, tBtn); };
+          triggerTransSafe(full, bubble, tBtn, 0);
           col.appendChild(tBtn);
         }
       }
